@@ -617,17 +617,28 @@ public final class IndexStore {
     /// Removes every file that isn't under one of `roots` (folders taken out of the app). Returns how many went.
     @discardableResult
     public func prune(keepingUnder roots: [String]) throws -> Int {
-        let prefixes = roots.flatMap { Self.pathRanges(under: $0).map(\.from) }   // a folder under /var: /private/var too
-        var gone: [Int64] = []
-        try db.query("SELECT id, path FROM files") { row in
-            let path = row.text(1) ?? ""
-            if !prefixes.contains(where: { path.hasPrefix($0) }) { gone.append(row.int(0)) }
-        }
-        guard !gone.isEmpty else { return 0 }
+        // Files to keep are those under any root (its path range). Everything else leaves in bulk, not one `delete(id)`
+        // per file — a dropped drive or folder can leave hundreds of thousands of files behind, and removing them one
+        // transaction at a time would take hours. Each statement below uses an index (segments.file, files.path) rather
+        // than a join, so even a large leftover set clears in seconds.
+        let ranges = roots.flatMap { Self.pathRanges(under: $0) }
+        let keep = ranges.isEmpty ? "0"
+            : ranges.map { _ in "path >= ? AND path < ?" }.joined(separator: " OR ")
+        let values: [SQLValue] = ranges.flatMap { [.text($0.from), .text($0.to)] }
+        var removed = 0
         try db.transaction {
-            for id in gone { try delete(id) }
+            // FTS5 rows point at segments, which cascade from files; delete their rows first (FTS has no foreign keys).
+            try db.query("""
+                DELETE FROM fts WHERE rowid IN (
+                    SELECT s.id FROM segments s WHERE s.file IN (
+                        SELECT id FROM files WHERE NOT (\(keep))))
+                """, values)
+            // Segments go with their files (ON DELETE CASCADE on segments.file).
+            try db.query("DELETE FROM files WHERE NOT (\(keep))", values)
+            removed = db.changes
+            try deleteOrphanContents()
         }
-        return gone.count
+        return removed
     }
 
     /// Queues every file again and forgets the fingerprint (after the model or settings changed). Content rows are dropped

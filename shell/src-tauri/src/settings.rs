@@ -69,9 +69,17 @@ impl Settings {
     }
 
     /// The folders whose index shows up in search: `search_roots` when set, else `folders` (indexed ⇒ searched, the
-    /// pre-tree behaviour and the default for a fresh index). Skipped ones are narrowed the same way.
+    /// pre-tree behaviour and the default for a fresh index). Narrowed to the indexed set either way, so a folder whose
+    /// index is dropped (its files leave the index) also leaves the search results — even if a stale `search_roots`
+    /// entry still lists it.
     pub fn effective_search_roots(&self) -> Vec<String> {
-        if self.search_roots.is_empty() { self.folders.clone() } else { self.search_roots.clone() }
+        if self.search_roots.is_empty() {
+            return self.folders.clone();
+        }
+        // Only search roots that are still under an indexed folder count; a dropped index is unsearchable.
+        self.search_roots.iter().filter(|root| {
+            self.folders.iter().any(|indexed| root.as_str() == indexed.as_str() || root.starts_with(indexed.as_str()))
+        }).cloned().collect()
     }
 
     /// Written whole to a temporary file first, so a crash never leaves half of it.

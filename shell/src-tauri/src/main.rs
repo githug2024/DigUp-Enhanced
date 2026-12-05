@@ -1421,9 +1421,17 @@ fn set_index_folder(app: AppHandle, shell: State<'_, Arc<Shell>>, folder: String
             }
             // Re-pick up children: drop the skips this folder covers (they'd just re-hide what we are re-adding).
             settings.skipped.retain(|path| !inside(path));
+            // The search set, once materialised, follows the index set: a folder that's indexed again is searched
+            // again (until "paused" separately).
+            if !settings.search_roots.is_empty() && !settings.search_roots.iter().any(|path| Path::new(path).starts_with(&folder))
+            {
+                settings.search_roots.push(folder.clone());
+            }
         } else {
             settings.folders.retain(|path| path != &folder);
             settings.skipped.retain(|path| !inside(path));
+            // A folder that leaves the index leaves the search set too (it can't be searched without an index).
+            settings.search_roots.retain(|path| path != &folder && !inside(path));
             shell.prune.store(true, Ordering::SeqCst);
         }
         settings.save(&shell.settings_path).map_err(|error| format!("can't save the settings: {error}"))?;
