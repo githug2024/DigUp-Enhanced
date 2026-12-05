@@ -1,3 +1,23 @@
+# DigUp Enhanced（增强版）
+
+> ⚡ **这是 [DigUp](https://github.com/ARahim3/DigUp) 的增强 fork**，原作者 [ARahim3](https://github.com/ARahim3)。在原有「用自然语言搜索本地文件」的基础上，增强了文件与索引管理能力。所有新功能保持本地运行，不联网、不上传。
+>
+> ⚡ **This is an enhanced fork of [DigUp](https://github.com/ARahim3/DigUp) by [ARahim3](https://github.com/ARahim3).** It keeps everything original and adds stronger file & index management. Everything still runs locally.
+
+## 新增功能 / What's New
+
+- **📁 完整磁盘目录树 / Full disk folder tree** — 像 WizTree · Everything 一样浏览整个磁盘的文件夹树（盘符为根、懒加载）。每个文件夹有**两个独立维度**：**索引**（是否扫描保留）与**搜索**（是否出现在结果里），支持「暂停搜索、保留索引」。
+- **🧩 内容去重 / Content de-duplication** — 相同内容的文件只嵌入一次，多条路径共享同一份内容指纹（XXH3-128），移动/复制/重名不重复占用索引。
+- **🔍 文件名过滤 / Filename filter** — 搜索框旁独立的文件名输入框，纯过滤（与语义搜索取交集），支持 `*`/`?` 通配符，可选区分大小写 / 全字匹配 / 匹配路径。
+- **💾 索引切片 / Index slices** — 按子文件夹导出索引为独立 `.sqlite` 切片，可导入合并（路径冲突时新特征码覆盖旧路径），按引用计数删除孤儿内容。
+- **👻 残留索引树 / Left-behind index** — 路径失效（拔盘、删文件夹）但索引仍在的文件夹，单独列出，可导出备份或彻底清除。
+
+## 原项目介绍 / Original README
+
+> 以下为 [ARahim3/DigUp](https://github.com/ARahim3/DigUp) 的原始说明，介绍搜索原理、安装、用法、构建等。
+
+---
+
 <p align="center"><img src="docs/logo.png" width="96" alt=""></p>
 
 <h1 align="center">DigUp</h1>
