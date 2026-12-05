@@ -98,8 +98,8 @@ let package = Package(
         // Pictures/ holds ImageTests' pictures (scripts/testbed/make_test_pictures.swift) and Videos/ VideoTests' video,
         // read by path.
         .testTarget(name: "DigUpKitTests", dependencies: ["DigUpKit"] + testDependencies, exclude: ["Pictures", "Videos"]),
-        // TEMP-VALIDATION: LlamaRuntimeTests commented out to run ContentDedupTests without building llama.cpp.
-        // (It depends on Vendor/llama, fetched by scripts/build-llama.sh, which is unrelated to the dedup change.)
-        // .testTarget(name: "LlamaRuntimeTests", dependencies: ["LlamaRuntime"], exclude: ["Reference"]),
+        // EmbeddingGemma 2 through llama.cpp: reference vectors and image sizing, run when Vendor/llama is built
+        // (scripts/build-llama.sh). Kept in its own target so the engine's tests stay runnable without llama.cpp.
+        .testTarget(name: "LlamaRuntimeTests", dependencies: ["LlamaRuntime"], exclude: ["Reference"]),
     ] + appTargets
 )
