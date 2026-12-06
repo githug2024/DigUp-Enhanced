@@ -1,263 +1,93 @@
 # DigUp-Enhanced
 
 <p align="center">
-<b>English</b> · <a href="README.zh-CN.md">中文</a>
+<a href="README.en.md">English</a> · <b>中文</b>
 </p>
 
-> ⚡ **DigUp-Enhanced is a community fork of [DigUp](https://github.com/ARahim3/DigUp) by [ARahim3](https://github.com/ARahim3).** It keeps everything original and adds stronger file & index management — search profiles, a full disk folder tree, index slices, filename filtering and China-friendly model mirrors. Everything still runs locally: no account, no upload.
+> ⚡ **DigUp-Enhanced 是 [DigUp](https://github.com/ARahim3/DigUp)（作者 [ARahim3](https://github.com/ARahim3)）的社区增强 fork。** 它保留了原版的全部能力，并加强了文件与索引管理——搜索模式、完整磁盘目录树、索引切片、文件名过滤、以及面向国内用户的模型镜像源。一切仍然本地运行：无需账号、不上传。
 
-## What's new in this fork
+## 本 fork 新增功能
 
-- **🔎 Search profiles** — name sets of folders and switch between them instantly. Only the *search* set changes; indexing is untouched, and results are narrowed *before* scoring, so a folder outside the profile can't crowd into the top-k.
-- **📁 Full disk folder tree** — browse every drive's folder tree (drive letters at the root, lazy-loaded), WizTree-style. Each folder has two independent states — **index** (is it scanned and kept) and **search** (does it show up in results) — so you can pause searching a folder while keeping its index.
-- **🧩 Identical files are indexed once** — files with byte-for-byte identical content share one index entry (a single XXH3-128 content fingerprint), so moving, copying or renaming a file never re-indexes it. Your files are never changed, renamed or deleted.
-- **🔍 Filename filter** — a dedicated filename box beside the search (a pure filter, intersected with semantic search), supporting `*` / `?` wildcards and case-sensitive / whole-word / match-path toggles.
-- **💾 Index slices** — export a subfolder's index as a self-contained `.sqlite` slice, merge it into another computer's index (a new fingerprint wins a path conflict), and drop orphaned content by reference count.
-- **👻 Left-behind index** — folders whose path is gone (drive unplugged, folder deleted) but whose index is still there, listed separately, ready to export as a backup or forget entirely.
-- **📡 Model download source** — choose huggingface.co or the hf-mirror.com community mirror on first launch (Settings → General), for places where huggingface.co is unreachable or slow.
-
-## How it works
-
-> The sections below are the original [ARahim3/DigUp](https://github.com/ARahim3/DigUp) README, which explains the search itself, installing, usage and building. It remains accurate for this fork.
+- **🔎 搜索模式 / Search profiles** — 给文件夹组合命名，一键切换。只改变**搜索**集合，不碰索引；候选集在**评分前**就限定好，所以模式外的文件夹不会挤占 top-k。
+- **📁 完整磁盘目录树 / Full disk folder tree** — 像 WizTree 一样浏览每个盘符的文件夹树（盘符为根、懒加载）。每个文件夹有**两个独立状态**——**索引**（是否扫描保留）与**搜索**（是否出现在结果里），可以「暂停搜索、保留索引」。
+- **🧩 相同内容的文件只建一份索引 / Identical files are indexed once** — 字节完全相同（同一 XXH3-128 内容指纹）的文件共享一条索引，移动/复制/改名都不会重复索引。**你的文件绝不会被改动、改名或删除。**
+- **🔍 文件名过滤 / Filename filter** — 搜索框旁独立的文件名输入框（纯过滤，与语义搜索取交集），支持 `*` / `?` 通配符，可选区分大小写 / 全字匹配 / 匹配路径。
+- **💾 索引切片 / Index slices** — 把某个子文件夹的索引导出为自包含 `.sqlite` 切片，可导入合并到别的电脑（路径冲突时新指纹覆盖旧路径），按引用计数清理孤儿内容。
+- **👻 残留索引 / Left-behind index** — 路径已失效（拔盘、删文件夹）但索引仍在的文件夹，单独列出，可导出备份或彻底清除。
+- **📡 模型下载源 / Model download source** — 首次启动时可选 huggingface.co 或 hf-mirror.com 社区镜像（Settings → General），解决国内下载难的问题。
 
 ---
 
 <p align="center"><img src="docs/logo.png" width="96" alt=""></p>
 
-<h1 align="center">DigUp</h1>
+## 这是什么
 
-<p align="center"><b>Describe it. Dig it up.</b><br>
-Search the files on your computer by what's in them, with Google DeepMind's
-<a href="https://huggingface.co/google/embeddinggemma-2">EmbeddingGemma 2</a>.</p>
+DigUp-Enhanced 基于 Google DeepMind 的 [EmbeddingGemma 2](https://huggingface.co/google/embeddinggemma-2)（2026 年发布的多模态嵌入模型），用**自然语言**搜索你电脑里的文件。文字、图片、音频、视频被放到同一个向量空间里：一张「海边有只狗」的照片会贴近「a dog on the beach」这句话，一段「谈论睡眠」的录音会贴近「他们聊到睡眠的地方」。它支持 100+ 种语言，开源（Apache 2.0），7.4 亿参数，笔记本就能跑。
 
-<p align="center"><a href="https://github.com/githug2024/DigUp-Enhanced/releases/latest"><b>Download for Windows</b></a><br>
-<sub>Free and open source. Everything runs on your computer.</sub></p>
+选定要搜索的文件夹后，它会读取其中的图片、PDF、文档、录音和视频；之后你用大白话描述要找的东西，无论文件是什么类型，它都能找到。
 
-<p align="center">
-<a href="https://github.com/githug2024/DigUp-Enhanced/stargazers"><img src="https://img.shields.io/github/stars/githug2024/DigUp-Enhanced?style=flat-square" alt="GitHub stars"></a>
-<a href="https://github.com/githug2024/DigUp-Enhanced/releases"><img src="https://img.shields.io/github/downloads/githug2024/DigUp-Enhanced/total?style=flat-square" alt="Downloads"></a>
-<a href="https://github.com/githug2024/DigUp-Enhanced/releases/latest"><img src="https://img.shields.io/github/v/release/githug2024/DigUp-Enhanced?style=flat-square" alt="Latest release"></a>
-<a href="LICENSE"><img src="https://img.shields.io/github/license/githug2024/DigUp-Enhanced?style=flat-square" alt="MIT license"></a>
-</p>
+## 隐私
 
-<p align="center"><img src="docs/demo.gif" width="800" alt="DigUp's search panel on a Mac, on Windows and on Linux: a zebra in a video, a podcast minute, a clause in a lease, a dog on the beach in English, Bengali and Arabic, and code that opens in Zed."></p>
+你索引的任何东西都**不会离开你的电脑**。DigUp 只在两种情况下联网：下载一次模型（约 865 MB）、每天检查一次更新。更新检查不会发送任何与你文件有关的内容，也可以关闭。无账号、无遥测。
 
-EmbeddingGemma 2 is the multimodal embedding model Google DeepMind released in October 2026. It puts text, images,
-audio and video into one shared space: a photo of a dog on a beach lands next to the words "a dog on the beach", and a
-recording of someone talking about sleep lands next to "where they talk about sleep". It understands more than 100
-languages, it's open (Apache 2.0), and at 740M parameters it's small enough to run on a laptop.
-
-DigUp brings that to the files on your computer, on a Mac, on Windows or on Linux. Pick the folders to search, and it
-reads the pictures, PDFs, documents, recordings and videos in them. Then describe what you're looking for, in your own
-words, and it finds the match, whatever kind of file it is.
-
-## What you can find
-
-- "zebra in a video" opens the clip at the moment the zebra shows up
-- "where they talk about sleep" jumps to that minute of a podcast
-- "the clause about pets in the lease" shows the PDF page
-- "a dog on the beach" finds the photo, and "payment declined error" the screenshot
-- a search in English can find a note written in Bengali, Arabic or any of the model's 100+ languages, and the other
-  way around
-- "code: retry a failed call with backoff" finds the function in your projects, if you turn on code search
-
-Exact words count too. Invoice numbers, error codes and names are matched as written, in file names and document text,
-so a search gets both the meaning and the exact string. On a Mac that includes the text inside screenshots.
-
-## Private
-
-Nothing you index leaves your computer. DigUp goes online only to download the model once and to check for updates
-once a day. The update check sends nothing about your files, and you can turn it off. No account, no telemetry.
-
-## Install
+## 安装
 
 > [!NOTE]
-> DigUp-Enhanced is published only here, on this repository's Releases page.
-> Other sites offering it aren't this project's; don't download from them.
+> DigUp-Enhanced 只在**本仓库的 Releases 页面**发布，其他网站提供的下载都不是本项目，请勿下载。
 
-**Windows.** Download `DigUp-Enhanced_0.1.0_x64-setup.exe` from
-[Releases](https://github.com/githug2024/DigUp-Enhanced/releases/latest) and run it. It installs for you only, with
-no admin rights. Windows may say it doesn't recognize the app, because the installer isn't signed yet: choose More
-info, then Run anyway. It needs 64-bit Windows 10 or 11.
+**Windows。** 从 [Releases](https://github.com/githug2024/DigUp-Enhanced/releases/latest) 下载 `DigUp-Enhanced_0.1.0_x64-setup.exe` 并运行。它只为当前用户安装，无需管理员权限。因为安装包尚未签名，Windows 可能会提示「无法识别此应用」：点「更多信息」→「仍要运行」即可。需要 64 位 Windows 10 或 11。
 
-> The Mac and Linux builds aren't published by this fork yet; for those, see the upstream
-> [DigUp](https://github.com/ARahim3/DigUp) project.
+> 本 fork 目前只发布 Windows 版；Mac 和 Linux 版请见上游 [DigUp](https://github.com/ARahim3/DigUp)。
 
-Then, on Windows:
+之后：
 
-1. Open DigUp-Enhanced. While the model downloads (865 MB, once), pick the folders to search: whole folders, or only some of
-   their subfolders. DigUp shows how long the first pass will take for each, measured on your computer.
-2. Press the shortcut in any app and describe what you're looking for: **Ctrl+Shift+Space**.
+1. 打开 DigUp-Enhanced。模型下载（865 MB，仅一次）期间，选定要搜索的文件夹——可以整盘，也可以只选部分子文件夹。程序会按你这台电脑的实测速度显示首次扫描所需时间。
+2. 在任意应用里按下快捷键，用大白话描述要找的东西：**Ctrl+Shift+Space**。
 
-DigUp-Enhanced keeps the model download configurable (huggingface.co or hf-mirror.com, in Settings → General); the
-upstream DigUp's self-update mechanism isn't used by this fork.
+模型下载源可在 Settings → General 里切换（huggingface.co 或 hf-mirror.com）；上游 DigUp 的自更新机制本 fork 未使用（手动下载新版即可）。
 
-## Using it
+## 用法
 
-| Mac | Windows and Linux | What it does |
-|---|---|---|
-| ⇧⌘Space | Ctrl+Shift+Space | Opens the search panel from any app (you can change it) |
-| ↓ ↑ | ↓ ↑ | Moves through the results |
-| ↩ | Enter | Opens the result: PDFs at the page, recordings and videos at the moment, code in your editor at the line |
-| Space | Space | A big preview, at the page or moment (once you've moved to a result) |
-| ⌘↩ | Ctrl+Enter | Shows it in Finder, Explorer or your file manager |
-| ⌘C | Ctrl+C (in the window) | Copies the file, to paste anywhere |
-| ⌘O | Ctrl+O | The same search in a bigger window, with a picture grid and filters |
+| 快捷键 | 作用 |
+|---|---|
+| Ctrl+Shift+Space | 从任意应用打开搜索面板（可改） |
+| ↓ ↑ | 在结果间移动 |
+| Enter | 打开结果：PDF 跳到那一页、录音/视频跳到那一刻、代码在编辑器里跳到那行 |
+| Space | 大图预览（移动到某条结果后） |
+| Ctrl+Enter | 在文件管理器里显示该文件 |
+| Ctrl+O | 在更大的窗口里做同样的搜索，带图片网格和过滤器 |
 
-DigUp lives in the menu bar on a Mac and in the tray on Windows and Linux, where you can see how indexing is going,
-pause it, or open Settings. Opening it from the Start menu or your app list shows the search window.
+DigUp 常驻系统托盘，可以看到索引进度、暂停索引、打开设置；从开始菜单打开则显示搜索窗口。
 
-A few things differ by system:
+PDF 会在支持跳页的阅读器（Edge、Chrome、Firefox、Acrobat、SumatraPDF 等）里打开到对应页码，录音/视频会在 VLC、mpv 等播放器里跳到对应时刻。
 
-- On a Mac, a video opens at its moment in QuickTime Player (macOS asks once whether DigUp may control it) or IINA,
-  and a PDF opens in Preview with your words in its search. On Windows and Linux, PDFs open at the page in your PDF
-  viewer if it's one that can be told a page (Edge, Chrome, Firefox, Acrobat, SumatraPDF, Evince, Okular), and
-  recordings and videos at the moment in VLC, mpv or MPC-HC. Other apps open the file from the start; the big
-  preview plays it from the moment either way.
-- On GNOME and KDE under Wayland, which don't let apps set their own shortcuts, DigUp adds Ctrl+Shift+Space to the
-  desktop's keyboard settings during setup, and you change it there. On other Wayland desktops, Settings shows the
-  command to give a shortcut of your own.
-- On GNOME, the tray icon needs the AppIndicator extension, which Ubuntu includes. Without it, the window's ⋯ menu has
-  the same items.
+## 它读什么
 
-## What it reads
+只读你**选定**的文件夹：
 
-Only the folders you choose:
+- 图片和截图（JPEG、PNG、HEIC、WebP 等），按它们**显示的内容**搜索
+- PDF，逐页读取，扫描件也支持；长文档先读前 30 页，其余等内容都进来后再补（单个文件最多 5000 页）
+- 文档：txt、md、rtf、docx、odt、html 等；纯数字内容（如数据导出）只按精确文本匹配
+- 表格和演示：xlsx、ods、pptx、odp，读取文本（表名/行、幻灯片文字/备注）
+- 任意长度的音频：模型每 30 秒听一段，取重叠窗口，匹配定位到对应时刻
+- 任意长度的视频：每几秒取一帧、每个镜头一帧，音轨同音频处理
 
-- pictures and screenshots (JPEG, PNG, HEIC, WebP and more), by what they show, and on a Mac screenshots by their text
-  too
-- PDFs, page by page, scans included. A long one gets its first 30 pages right away and the rest once everything
-  else is in (up to 5,000 pages a file)
-- documents: txt, md, typ, rtf, docx, odt, html, and on a Mac doc, long ones the same way. Text that's mostly numbers,
-  like a data export, is matched by its exact text only
-- spreadsheets and presentations: xlsx, ods, pptx and odp, read for their text: each sheet's name and rows, each
-  slide's text and speaker notes
-- audio of any length: the model listens to 30 seconds at a time, so DigUp takes overlapping 30-second windows and a
-  match points to its moment
-- video of any length: a frame every few seconds, one per shot, plus the soundtrack the same way as audio
+它**从不**读密钥、证书、密码文件、`.ssh` 之类的隐藏目录、或应用与缓存的代码；会跳过疑似数据集的文件夹，也从不下载只存在于云端的文件。DigUp 只读取你的文件，**从不修改、移动或上传它们**。
 
-Outside the folders you pick for code search, it never reads code, and inside a code project (a folder with `.git`,
-`package.json` and the like) it reads only screenshots. It never reads keys, certificates, password files, hidden
-folders like `.ssh`, apps or caches. It skips folders that look like datasets, and never downloads files that only
-live in the cloud (iCloud on a Mac, OneDrive on Windows). You can skip more folders or file types in Settings. DigUp
-only reads your files; it never changes, moves or uploads them.
+## 常见问题（FAQ）
 
-The first pass happens once. On a Mac it takes a few minutes for a few hundred files and can take an hour for a big
-Downloads folder. On Windows and Linux, DigUp runs the model on the graphics card where that's faster and on the
-processor otherwise; on a processor alone a picture takes a few seconds (about five on a 2017 laptop's Core i5), so a
-large photo library can take hours, which is why setup shows the time first. After that, a new file is searchable a
-few seconds after it lands.
+**和 Spotlight / Windows 搜索有什么区别？** 它们按文件名、文本和元数据找文件；DigUp 还按文件**显示或说出的内容**找，并带你到具体页码或时间点。两者可并存。
 
-## Code
+**为什么下载要 865 MB？** 那是模型本身：文本部分 310 MB + 图像/音频编码器 555 MB。程序本体在 Windows 上约 40 MB（自带 PDF、视频、图片读取器）。
 
-EmbeddingGemma 2 reads code too, so DigUp can search your projects. Code search is off until you turn it on, in
-Settings → Code or during setup, for the folders you pick. Each repo shows how long reading it takes and how much room
-its index needs. Then start a search with `code:` and say what the code does, or type a name that's in it:
+**会不会拖慢电脑？** 只有首次扫描比较重，之后只读新文件。模型跑在独立进程里，用完就退出；搜索侧只有在你搜索时才加载。
 
-- "code: retry a failed call with backoff" finds the function, whatever it's called
-- "code: refreshAccessToken" goes to the line that defines it, not the places that call it
-- "code: plot how many examples each class has" finds the notebook cell
+**支持哪些语言？** 模型掌握 100+ 种语言，跨语言也能搜。但精确词匹配有两个限制：截图文字只在 Mac 上能读；中日泰等无空格语言不切分词（这不影响语义搜索）。
 
-Results open in your editor at the line: Zed, VS Code, Cursor, Sublime Text, JetBrains IDEs and a few more, Xcode on
-a Mac and Notepad++ on Windows (pick one in Settings). Code has an index of its own and never shows up in other
-searches. DigUp reads source files, notebooks (without their outputs) and a repo's own docs. It skips what git
-ignores, vendored and generated code, data files, and anything that looks like a key or a password. While you're
-working on code, the index catches up a minute after things go quiet.
+**怎么卸载？** Windows 上在「设置 → 应用」里卸载，勾选「删除应用数据」可一并删除模型和索引。
 
-On a Mac, reading code takes about 20 seconds for a small app, and about 20 minutes and 130 MB of index for all of
-llama.cpp.
+## 协议
 
-## How it works
+MIT。基于并致谢 [EmbeddingGemma 2](https://huggingface.co/google/embeddinggemma-2)（Google DeepMind，Apache 2.0）与 [llama.cpp](https://github.com/ggml-org/llama.cpp)（MIT），以及 [Tauri](https://tauri.app)、[PDFium](https://pdfium.googlesource.com/pdfium/)、[FFmpeg](https://ffmpeg.org) 等上游项目。本 fork 沿用了原版 [DigUp](https://github.com/ARahim3/DigUp) 的 MIT 许可。
 
-```
-your folders ─► readers that turn files into pictures, text and sound
-             ─► EmbeddingGemma 2 on llama.cpp, in a helper process that quits when it's done
-             ─► one SQLite file: a vector for every picture, page, passage, video frame and 30 s of sound,
-                plus a keyword index (code search keeps a second one, for code)
-your words   ─► the same model's text part (~250 MB, only while you search) ─► nearest vectors + exact words
-```
-
-DigUp runs ggml-org's 8-bit build of EmbeddingGemma 2 through [llama.cpp](https://github.com/ggml-org/llama.cpp): on
-the Mac's GPU with Metal, and on Windows and Linux on the GPU with Vulkan when a quick check at setup finds it faster
-than the processor and getting the same results. Every vector lives in the same 768-dimensional space, which is why
-one query can rank a video frame against a PDF page. A search embeds your words in milliseconds and compares them with
-everything in the index. Exact-word matches get a boost, because no embedding holds an invoice number exactly.
-
-The search engine is the same Swift code on every system. On a Mac it reads files with macOS's own frameworks (ImageIO,
-PDFKit, AVFoundation, and Vision for the text in screenshots) and the app is SwiftUI. On Windows and Linux it reads
-them with PDFium, ffmpeg, stb and miniz, and the app around it is built with [Tauri](https://tauri.app).
-
-The index remembers which model version made its vectors. An update that leaves the vectors unchanged keeps your
-index, and a test checks every llama.cpp update against stored reference vectors before it ships.
-
-## Build from source
-
-On a Mac you'll need Xcode 26, git, and CMake (or `uv`) for llama.cpp. If `xcode-select -p` shows the Command Line
-Tools, switch to Xcode first (`sudo xcode-select -s /Applications/Xcode.app`): they lack the SwiftUI and Swift Testing
-macros the build needs.
-
-```sh
-git clone https://github.com/githug2024/DigUp-Enhanced && cd DigUp-Enhanced
-scripts/build-llama.sh            # llama.cpp at a pinned tag, with a one-line patch (a few minutes)
-swift build -c release && swift test
-./build.sh                        # → build.noindex/DigUp.app
-```
-
-On Windows and Linux you'll need Swift 6.4, Rust and Node; on Windows also Visual Studio's C++ build tools, with the
-commands run in Git for Windows' bash. `scripts/fetch-vendor.sh` and `scripts/build-llama.sh` get the libraries, then
-`scripts/package-linux.sh` makes the .deb and the AppImage, and `scripts/package-windows.sh` the installer.
-[The packages workflow](.github/workflows/packages.yml) has every step, down to the packages each system needs.
-
-There's also a command-line tool, `.build/release/digup`, that indexes, searches and runs the evals from the terminal
-(`digup --help`). `scripts/make-testbed.sh` builds a folder of test files to try it on on a Mac (it needs ffmpeg), and
-`evals/` holds the queries ranking changes are measured with.
-
-## FAQ
-
-**How is this different from Spotlight or Windows Search?** They find files by their names, text and metadata. DigUp
-also finds them by what they show or say, and takes you to the page or moment. They work fine side by side.
-
-**What's different on Windows and Linux?** The search is the same: the same model, the same results. Two things are
-missing for now. The text inside screenshots isn't read yet, so a screenshot is found by what it shows rather than by
-an exact code typed into the search. And doc files from old Word versions, RAW photos and SVG pictures are only read
-on a Mac.
-
-**Why is the download 865 MB?** That's the model: the text part (310 MB) and the image and audio encoders (555 MB).
-The app itself is about 20 MB on a Mac, and on Windows and Linux 40 to 140 MB depending on the package, since those
-carry their own PDF, video and image readers.
-
-**Will it slow my computer down?** Only the first pass is heavy. After that it reads new files only. The model runs in
-a separate process that quits when it's done, and the search side only loads while you're searching.
-
-**Which languages?** The model knows more than 100, and DigUp searches in all of them, across languages too. The evals
-cover only English, Bengali and Arabic because those are the languages of the files DigUp was tested on, and Google
-notes that the model isn't equally strong in every language. Two limits apply to exact words, not to meaning: the
-text inside screenshots is read only on a Mac, by Apple's text recognition, which knows about 25 languages, and
-languages written without spaces, like Chinese, Japanese and Thai, aren't split into words.
-
-**How do I remove it?**
-On Windows, uninstall it in Settings → Apps; tick "Delete the application data" to remove the model and the index too.
-(The upstream README also covers removing the original Mac and Linux builds.)
-
-## Support
-
-DigUp-Enhanced is free and open source, and it stays that way. If it helps you, please star the repository and
-[share it](https://github.com/githug2024/DigUp-Enhanced). This fork builds on
-[DigUp by ARahim3](https://github.com/ARahim3/DigUp) — if you'd like to support the original author, you can
-[buy them a coffee](https://arahim3.gumroad.com/l/support).
-
-## Thanks
-
-DigUp is built on [EmbeddingGemma 2](https://huggingface.co/google/embeddinggemma-2) by Google DeepMind (Apache 2.0)
-and [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT). The Mac app uses [Sparkle](https://sparkle-project.org)
-(MIT) for updates. The Windows and Linux app is built with [Tauri](https://tauri.app) (MIT or Apache 2.0) and reads
-files with [PDFium](https://pdfium.googlesource.com/pdfium/) (BSD), [FFmpeg](https://ffmpeg.org) (LGPL),
-[stb](https://github.com/nothings/stb) (public domain) and [miniz](https://github.com/richgel999/miniz) (MIT). Their
-license notices ship with the app.
-
-DigUp isn't affiliated with Google, Apple or Microsoft. Gemma is a trademark of Google LLC; Mac and Spotlight are
-trademarks of Apple Inc.; Windows is a trademark of Microsoft Corporation.
-
-## License
-
-MIT
+DigUp-Enhanced 与 Google、Apple、Microsoft 无关。「Gemma」是 Google LLC 的商标。
