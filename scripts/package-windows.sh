@@ -13,17 +13,16 @@ TAURI_CLI=2.12.2
 swift build -c release --product digup
 
 # What the installer puts beside DigUp.exe, in helper\ ("DigUp.exe" and "digup.exe" can't share a folder): the helper
-# finds the DLLs, llama.cpp's backends and ffmpeg in its own folder. The C++ runtime goes with them, so nothing needs
-# installing first; the shell itself links its C runtime statically (.cargo/config.toml).
+# finds the DLLs, llama.cpp's backends and ffmpeg in its own folder. The C++ runtime comes with the Swift runtime's own
+# DLLs (a matched set: msvcp140, vcruntime140, concrt140 …), so nothing needs installing first; the shell itself links
+# its C runtime statically (.cargo/config.toml).
 swift_root=$(cd "$(dirname "$(command -v swift)")/../../../.." && pwd)   # …/Swift from …/Swift/Toolchains/*/usr/bin
 swift_runtime=$(ls -d "$swift_root"/Runtimes/*/usr/bin | tail -1)
-crt=$(ls -d "$(cygpath "$VCToolsRedistDir")"x64/Microsoft.VC*.CRT | tail -1)   # set by the developer environment
 helper=shell/src-tauri/helper
 rm -rf "$helper"
 mkdir -p "$helper"
 cp .build/release/digup.exe Vendor/llama/lib/*.dll Vendor/pdfium/bin/pdfium.dll "$helper/"
-cp "$swift_runtime"/*.dll "$helper/"
-cp "$crt"/*.dll "$helper/"   # over the Swift runtime's copies of the same: the newer C++ runtime
+cp "$swift_runtime"/*.dll "$helper/"   # the whole Swift runtime, including its own matched C++ runtime (CRT)
 cp Vendor/ffmpeg/bin/ffmpeg.exe Vendor/ffmpeg/bin/ffprobe.exe "$helper/"   # the small static build, no DLLs
 
 # With the release's signing key (TAURI_SIGNING_PRIVATE_KEY, and its password) the packages that update themselves are
