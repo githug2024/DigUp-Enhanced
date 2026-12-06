@@ -9,7 +9,7 @@
 ## What's new in this fork
 
 - **🔎 Search profiles** — name sets of folders and switch between them instantly. Only the *search* set changes; indexing is untouched, and results are narrowed *before* scoring, so a folder outside the profile can't crowd into the top-k.
-- **📁 Full disk folder tree** — browse every drive's folder tree (drive letters at the root, lazy-loaded), WizTree-style. Each folder has two independent states — **index** (is it scanned and kept) and **search** (does it show up in results) — so you can pause searching a folder while keeping its index.
+- **📁 Full disk folder tree** — browse and expand folders across every drive, starting from the drive letters (each level loads only when you open it, so it stays snappy). Each folder has two independent states — **index** (is it scanned and kept) and **search** (does it show up in results) — so you can pause searching a folder while keeping its index.
 - **🧩 Identical files are indexed once** — files with byte-for-byte identical content share one index entry (a single XXH3-128 content fingerprint), so moving, copying or renaming a file never re-indexes it. Your files are never changed, renamed or deleted.
 - **🔍 Filename filter** — a dedicated filename box beside the search (a pure filter, intersected with semantic search), supporting `*` / `?` wildcards and case-sensitive / whole-word / match-path toggles.
 - **💾 Index slices** — export a subfolder's index as a self-contained `.sqlite` slice, merge it into another computer's index (a new fingerprint wins a path conflict), and drop orphaned content by reference count.
