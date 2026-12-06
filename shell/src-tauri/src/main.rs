@@ -159,6 +159,7 @@ impl Shell {
         if let Some(models) = &self.options.models {
             download.extend(["--to".to_string(), models.display().to_string()]);
         }
+        download.extend(["--source".to_string(), self.settings.lock().unwrap().model_source()]);
         self.launch(download, "model.log")
     }
 
@@ -729,7 +730,7 @@ fn main() {
         .setup(move |app| setup(app, options))
         .invoke_handler(tauri::generate_handler![
             ask, estimate, setup_info, pick_folders, pick_save_file, pick_slice_file, list_folder_children, list_drives, apply_setup_folders, finish_setup, open_path, open_code, reveal, hide_panel, panel_height,
-            panel_area, settings_info, set_open_at_login, set_center_panel, set_processor_only, debug_query, debug_report, window_info,
+            panel_area, settings_info, set_open_at_login, set_center_panel, set_processor_only, set_model_source, debug_query, debug_report, window_info,
             app_state, open_window, open_settings, choose_folders, index_now, quit_app, close_window, pause_indexing,
             remove_folder, set_index_folder, set_search_folder, save_profile, delete_profile, set_active_profile,
             set_skipped, set_skip_types, set_index_hours, code_setup_info, set_code_folders, choose_code_folders,
@@ -1299,6 +1300,7 @@ fn settings_info(app: AppHandle, shell: State<'_, Arc<Shell>>) -> Value {
         "canOpenAtLogin": shell.opens_at_login(),
         "centered": shell.settings.lock().unwrap().center_panel,
         "processorOnly": settings.processor_only,
+        "modelSource": settings.model_source(),
         // Windows' tray reports clicks (Linux's open the menu, a Mac's too).
         "canChooseTrayClick": cfg!(windows),
         "trayClick": if settings.tray_click == "panel" { "panel" } else { "window" },
@@ -1766,6 +1768,16 @@ fn set_processor_only(app: AppHandle, shell: State<'_, Arc<Shell>>, on: bool) ->
     shell.search.stop();
     shell.index.stop();
     later(&app, run_index);
+    Ok(())
+}
+
+/// Where the model files download from next time they're needed: `huggingface` (the default) or `hf-mirror`. Changing it
+/// only matters for a future download — the model already on disk stays, so this doesn't touch the running helpers.
+#[tauri::command]
+fn set_model_source(shell: State<'_, Arc<Shell>>, source: String) -> Result<(), String> {
+    let mut settings = shell.settings.lock().unwrap();
+    settings.model_source = if source == "hf-mirror" { "hf-mirror".into() } else { "huggingface".into() };
+    settings.save(&shell.settings_path).map_err(|error| format!("can't save the settings: {error}"))?;
     Ok(())
 }
 

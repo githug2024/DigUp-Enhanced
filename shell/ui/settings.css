@@ -69,6 +69,13 @@ select.field {
   border-radius: 7px; padding: 5px 8px; min-width: 240px;
 }
 
+/* The model download source picker (General): a select without a leading checkbox. */
+.select-option .select-wrap { margin-top: 8px; }
+.select-option select {
+  font: inherit; font-size: 13px; color: var(--text); background: var(--card); border: 1px solid var(--line);
+  border-radius: 7px; padding: 5px 8px;
+}
+
 .intro { font-size: 12px; color: var(--secondary); line-height: 1.5; margin: 14px 0 0; }
 .link.danger { color: #c4441c; margin-top: 14px; }
 #code-off-confirm { border: 1px solid var(--line); border-radius: 10px; margin-top: 14px; }

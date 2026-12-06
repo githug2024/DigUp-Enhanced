@@ -53,6 +53,20 @@
         </span>
       </label>
 
+      <div class="option select-option">
+        <span class="text">
+          <span class="name">Model download source</span>
+          <span class="info">Where DigUp fetches its model the first time, if it isn't on this computer yet. Choose the
+            mirror when huggingface.co is unreachable or slow where you are; the files are identical.</span>
+          <span class="select-wrap">
+            <select id="model-source">
+              <option value="huggingface">huggingface.co</option>
+              <option value="hf-mirror">hf-mirror.com</option>
+            </select>
+          </span>
+        </span>
+      </div>
+
       <h3>The shortcut</h3>
       <div class="keys" id="keys"></div>
       <button class="link" id="change-shortcut" hidden>Change Shortcut…</button>

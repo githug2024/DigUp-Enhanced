@@ -46,6 +46,9 @@ pub struct Settings {
     /// The model runs on the processor even where the graphics card measured faster (Settings → General): for a card
     /// whose results come back wrong or empty. The helpers get `DIGUP_DEVICE=cpu`.
     pub processor_only: bool,
+    /// Where the model files are fetched from on first download: `huggingface` (huggingface.co, the default) or
+    /// `hf-mirror` (hf-mirror.com, the community mirror for places huggingface.co is unreachable).
+    pub model_source: String,
     /// When DigUp last checked for updates (seconds since 1970).
     pub update_checked: u64,
     /// Named search profiles ("Work", "Games", …), each a set of folders to search. Switching a profile changes only the
@@ -112,6 +115,12 @@ impl Settings {
         wanted.into_iter().filter(|root| {
             self.folders.iter().any(|indexed| root.as_str() == indexed.as_str() || root.starts_with(indexed.as_str()))
         }).collect()
+    }
+
+    /// The model download source as the helper reads it: `hf-mirror` when chosen, otherwise the built-in `huggingface`
+    /// (the default for a fresh or older settings file that never stored one).
+    pub fn model_source(&self) -> String {
+        if self.model_source == "hf-mirror" { "hf-mirror".into() } else { "huggingface".into() }
     }
 
     /// Written whole to a temporary file first, so a crash never leaves half of it.

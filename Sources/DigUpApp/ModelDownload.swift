@@ -320,7 +320,7 @@ final class ModelDownload {
 
     /// Where the two files download from (the pinned revision), one a line: to fetch them on another network.
     static var links: String {
-        ModelFiles.all.map(\.url.absoluteString).joined(separator: "\n")
+        ModelFiles.all.map { $0.url(from: .huggingface).absoluteString }.joined(separator: "\n")
     }
 
     // MARK: Disk

@@ -13,14 +13,30 @@ public enum ModelFiles {
     public static let repository = "ggml-org/embeddinggemma-2-GGUF"
     public static let revision = "bfcd298762cc34d0357ece5ebdd31791a3a374d8"
 
+    /// Where the model files are fetched from. `huggingface` and `hf-mirror` serve the identical files at the pinned
+    /// revision (same path, same SHA-256); `hf-mirror` is the community mirror for places where huggingface.co is
+    /// unreachable. Both keep HTTP range requests, so a download resumes where it stopped.
+    public enum Source: String, Sendable, CaseIterable {
+        case huggingface
+        case hfMirror = "hf-mirror"
+
+        /// The base address for `/{repository}/resolve/{revision}/{name}`.
+        public var endpoint: String {
+            switch self {
+            case .huggingface: return "https://huggingface.co"
+            case .hfMirror: return "https://hf-mirror.com"
+            }
+        }
+    }
+
     public struct File: Sendable, Equatable {
         public let name: String
         public let bytes: Int64
         public let sha256: String
 
-        /// Hugging Face's address for this file at the pinned revision (it redirects to a CDN that takes HTTP ranges).
-        public var url: URL {
-            URL(string: "https://huggingface.co/\(ModelFiles.repository)/resolve/\(ModelFiles.revision)/\(name)")!
+        /// The address for this file at the pinned revision (the CDN it redirects to takes HTTP ranges).
+        public func url(from source: Source) -> URL {
+            URL(string: "\(source.endpoint)/\(ModelFiles.repository)/resolve/\(ModelFiles.revision)/\(name)")!
         }
     }
 

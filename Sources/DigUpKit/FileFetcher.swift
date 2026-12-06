@@ -14,6 +14,7 @@ public final class FileFetcher: NSObject, URLSessionDataDelegate, @unchecked Sen
     }
 
     private let file: ModelFiles.File
+    private let source: ModelFiles.Source
     private let partial: URL
     private let progress: @Sendable (Int64) -> Void
     private let waiting: @Sendable () -> Void
@@ -32,9 +33,10 @@ public final class FileFetcher: NSObject, URLSessionDataDelegate, @unchecked Sen
     private static let sessionsLock = NSLock()
     #endif
 
-    public init(file: ModelFiles.File, folder: URL, progress: @escaping @Sendable (Int64) -> Void,
+    public init(file: ModelFiles.File, source: ModelFiles.Source = .huggingface, folder: URL, progress: @escaping @Sendable (Int64) -> Void,
          waiting: @escaping @Sendable () -> Void, done: @escaping @Sendable (Outcome) -> Void) {
         self.file = file
+        self.source = source
         partial = folder.appendingPathComponent(file.name + ".partial")
         self.progress = progress
         self.waiting = waiting
@@ -68,7 +70,7 @@ public final class FileFetcher: NSObject, URLSessionDataDelegate, @unchecked Sen
         Self.sessionsLock.withLock { Self.sessions.append(session) }
         #endif
         self.session = session
-        var request = URLRequest(url: file.url)
+        var request = URLRequest(url: file.url(from: source))
         if written > 0 { request.setValue("bytes=\(written)-", forHTTPHeaderField: "Range") }
         session.dataTask(with: request).resume()
     }

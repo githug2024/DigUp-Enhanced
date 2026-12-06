@@ -48,6 +48,7 @@ function renderGeneral() {
   $("center-option").hidden = !info.canCenter;
   $("center").checked = info.centered;
   $("processor").checked = info.processorOnly;
+  $("model-source").value = info.modelSource || "huggingface";
   $("keys").replaceChildren(...info.hotkey.split("+").filter(Boolean).map((key) => element("span", "key", key)));
   const note = notes[info.shortcut.method];
   $("shortcut-note").hidden = !note;
@@ -106,6 +107,16 @@ wire($("login"), "set_open_at_login");
 wire($("center"), "set_center_panel");
 wire($("processor"), "set_processor_only");
 wire($("update-checks"), "set_update_checks");
+$("model-source").addEventListener("change", async () => {
+  $("problem").hidden = true;
+  try {
+    await invoke("set_model_source", { source: $("model-source").value });
+  } catch (error) {
+    info = await invoke("settings_info");
+    renderGeneral();
+    fail(error);
+  }
+});
 for (const choice of document.querySelectorAll('input[name="tray-click"]')) {
   choice.addEventListener("change", () => {
     $("problem").hidden = true;
