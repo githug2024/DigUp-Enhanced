@@ -15,6 +15,7 @@
           <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8"/><path d="M7 7 L13 13 M13 7 L7 13"/></svg>
         </button>
       </label>
+      <button class="tool profile" id="profile-button" title="Search profile" aria-haspopup="menu"><span id="profile-label">All</span></button>
       <button class="tool" id="filename-toggle" title="Filter by file name" aria-pressed="false">
         <svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8.5 7 L15.5 7 M8.5 11 L15.5 11 M8.5 15 L12.5 15"/></svg>
       </button>
@@ -30,13 +31,13 @@
     </div>
     <div class="filename-filter" id="filename-filter" hidden>
       <label class="filename-field">
-        <span class="filename-label">文件名</span>
+        <span class="filename-label">File name</span>
         <input id="filename" type="text" autocomplete="off" autocorrect="off" spellcheck="false"
-               aria-label="Filter by file name" placeholder="*.pdf 或 发票">
+               aria-label="Filter by file name" placeholder="*.pdf or invoice">
       </label>
-      <label class="filename-opt"><input id="filename-case" type="checkbox"> 区分大小写</label>
-      <label class="filename-opt"><input id="filename-word" type="checkbox"> 全字匹配</label>
-      <label class="filename-opt"><input id="filename-path" type="checkbox"> 匹配路径</label>
+      <label class="filename-opt"><input id="filename-case" type="checkbox"> Case-sensitive</label>
+      <label class="filename-opt"><input id="filename-word" type="checkbox"> Whole word</label>
+      <label class="filename-opt"><input id="filename-path" type="checkbox"> Match path</label>
     </div>
     <nav class="kinds" id="kinds" aria-label="Kinds of files"></nav>
   </header>

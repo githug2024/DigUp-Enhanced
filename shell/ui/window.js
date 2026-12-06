@@ -968,6 +968,40 @@ function showMainMenu() {
   ]);
 }
 
+/// The search-profile button in the search bar: shows the active profile's name, and choosing another switches to it
+/// (only the *search* set changes — indexing is untouched). "All" is the built-in "search everything indexed".
+function renderProfile() {
+  const label = $("profile-label");
+  const active = state.info.activeProfile;
+  label.textContent = active || "All";
+}
+
+function showProfileMenu() {
+  const button = $("profile-button").getBoundingClientRect();
+  const profiles = state.info.profiles || [];
+  const active = state.info.activeProfile;
+  const check = (title) => "✓ " + title;
+  // "All" is enabled whenever a profile is active (so you can switch back); the active item is disabled and ticked.
+  const items = [[active == null ? check("All") : "All", () => setProfile(null), null, active != null]];
+  for (const profile of profiles) {
+    const isActive = active === profile.name;
+    items.push([isActive ? check(profile.name) : profile.name, () => setProfile(profile.name), null, !isActive]);
+  }
+  showMenu(button.left, button.bottom + 4, items);
+}
+
+async function setProfile(name) {
+  try {
+    await invoke("set_active_profile", { name });
+  } catch (error) { failed(error); return; }
+  const info = await invoke("window_info");
+  state.info = { ...state.info, ...info };
+  renderProfile();
+  // The search set changed; re-run the current query so results reflect the new profile.
+  if (state.query.trim()) run();
+  else render();
+}
+
 document.addEventListener("mousedown", (event) => {
   if (!$menu.hidden && !$menu.contains(event.target)) hideMenu();
 });
@@ -1016,6 +1050,7 @@ $("settings").onclick = () => invoke("open_settings").catch(failed);
 $("settings").title = `Settings (${MOD},)`;
 $("more").onmousedown = (event) => event.preventDefault();
 $("more").onclick = () => ($menu.hidden ? showMainMenu() : hideMenu());
+$("profile-button").onclick = (event) => { event.stopPropagation(); $menu.hidden ? showProfileMenu() : hideMenu(); };
 $("status-line").onclick = () => invoke("choose_folders").catch(failed);
 $("update").onclick = () => invoke("offer_update").catch(failed);
 $kinds.onmousedown = (event) => event.preventDefault();
@@ -1180,6 +1215,7 @@ async function start() {
     state.query = $query.value;
     $("clear").hidden = !state.query;
   }
+  renderProfile();
   updatePreviewButton();
   render();
   loadIndexed();

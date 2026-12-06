@@ -225,6 +225,124 @@ function confirmDropGhost(item) {
   ask({ op: "forget", roots: [item.path] }).then(() => loadSummaries()).catch(fail);
 }
 
+/// The search profiles: the built-in "All" plus every named profile, each with its folders, the active one marked, and
+/// buttons to switch, edit (pick folders) and delete.
+function renderProfiles() {
+  const rows = $("profile-rows");
+  rows.replaceChildren();
+  const profiles = info.profiles || [];
+  const active = info.activeProfile || null;
+
+  // The built-in "all".
+  rows.append(profileRow(null, "All", active === null));
+
+  for (const profile of profiles) {
+    rows.append(profileRow(profile.name, profile.name, active === profile.name, profile.folders));
+  }
+}
+
+function profileRow(name, label, isActive, folders = []) {
+  const row = element("div", "row");
+  const box = element("input");
+  box.type = "radio";
+  box.name = "active-profile";
+  box.checked = isActive;
+  box.onclick = () => setActiveProfile(name);
+
+  const text = element("div", "text");
+  text.append(element("div", "name", label));
+  const count = folders.length
+    ? `${folders.length} ${folders.length === 1 ? "folder" : "folders"}`
+    : (name == null ? "searches everything indexed" : "searches nothing yet");
+  text.append(element("div", "counts", count));
+  // The folders it's set to search (shown under the name).
+  if (folders.length) {
+    const list = element("div", "path", folders.map(nameOf).join("，"));
+    list.title = folders.join("\n");
+    text.append(list);
+  }
+
+  const side = element("div", "side");
+  if (name != null) {
+    const edit = element("button", "link inline", "Edit folders");
+    edit.onclick = () => editProfileFolders(name);
+    const drop = element("button", "link ghost-drop", "Delete");
+    drop.onclick = () => deleteProfile(name);
+    side.append(edit, element("span", "side-gap"), drop);
+  }
+  row.append(box, text, side);
+  return row;
+}
+
+async function setActiveProfile(name) {
+  try {
+    await invoke("set_active_profile", { name });
+  } catch (error) { fail(error); return; }
+  await refresh();
+}
+
+/// Edit a profile's folders: an inline checkbox panel of the *already-indexed* folders (a profile only narrows search —
+/// it never adds to the index). Checking one adds it to the profile's search set; unchecking removes it.
+function editProfileFolders(name) {
+  const rows = $("profile-rows");
+  // Remove any other open editor first.
+  const open = rows.querySelector(".profile-editor");
+  if (open) open.remove();
+
+  const existing = (info.profiles || []).find((p) => p.name === name);
+  const chosen = new Set(existing?.folders || []);
+  const indexed = info.folders || [];
+
+  const panel = element("div", "profile-editor");
+  panel.append(element("div", "note", `Which indexed folders should “${name}” search?`));
+  if (!indexed.length) {
+    panel.append(element("div", "empty", "No folders are indexed yet. Index some in the tree below first, then set the profile."));
+    rows.append(panel);
+    return;
+  }
+  const list = element("div", "profile-editor-list");
+  for (const folder of indexed) {
+    const label = element("label", "profile-opt");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = chosen.has(folder);
+    box.onchange = () => box.checked ? chosen.add(folder) : chosen.delete(folder);
+    label.append(box, element("span", "text", nameOf(folder) + "  —  " + shown(folder)));
+    list.append(label);
+  }
+  panel.append(list);
+
+  const actions = element("div", "profile-editor-actions");
+  const save = element("button", "primary", "Save");
+  save.onclick = async () => {
+    try { await invoke("save_profile", { name, folders: [...chosen] }); }
+    catch (error) { fail(error); return; }
+    await refresh();
+  };
+  const cancel = element("button", "", "Cancel");
+  cancel.onclick = () => panel.remove();
+  actions.append(save, cancel);
+  panel.append(actions);
+  rows.append(panel);
+}
+
+async function newProfile() {
+  const name = window.prompt("Profile name (e.g. Work, Games, Editing)?");
+  if (name == null || !name.trim()) return;
+  try { await invoke("save_profile", { name: name.trim(), folders: [] }); }
+  catch (error) { fail(error); return; }
+  await refresh();
+  editProfileFolders(name.trim());
+}
+
+async function deleteProfile(name) {
+  if (!window.confirm(`Delete the profile “${name}”?\n\nIts folders are untouched — only the profile goes.`)) return;
+  try {
+    await invoke("delete_profile", { name });
+  } catch (error) { fail(error); return; }
+  await refresh();
+}
+
 /// The fields: set from the settings when the window opens or they change, never while you're editing them.
 function renderFields() {
   $("types").value = (info.skipTypes || []).join(", ");
@@ -562,7 +680,7 @@ const treeState = {
 };
 
 /// The tri-state mark of `path` against `roots`/`skipped`: on (itself indexed/searched), mixed (some deeper folder is),
-/// or off. Mixed reaches through any number of levels, so an ancestor folder shows "部分索引" when a descendant is indexed.
+/// or off. Mixed reaches through any number of levels, so an ancestor folder shows "Partial" when a descendant is indexed.
 function treeMark(path, roots, skipped) {
   const root = roots.find((r) => insidePath(path, r));           // a chosen folder containing path
   const skip = skipped.find((s) => insidePath(path, s));         // a skip containing path
@@ -595,7 +713,7 @@ function parentOf(path) {
 }
 
 /// Renders the tree into `#tree-rows`: a full disk browser (drives at the root, folders only, lazy) where each folder has
-/// two tri-state boxes — 索引 (indexed) and 搜索 (searched). The marks come from the two settings sets, so a folder may be
+/// two tri-state boxes — Index and Search. The marks come from the two settings sets, so a folder may be
 /// indexed but not searched, or searched but not (yet) indexed.
 async function renderTree() {
   const rows = $("tree-rows");
@@ -611,9 +729,9 @@ async function renderTree() {
 
     // A header explaining the two checkboxes.
     const head = element("div", "tree-head");
-    head.append(element("span", "tree-head-name", "文件夹"));
-    head.append(element("span", "tree-head-col tree-head-index", "索引"));
-    head.append(element("span", "tree-head-col", "搜索"));
+    head.append(element("span", "tree-head-name", "Folder"));
+    head.append(element("span", "tree-head-col tree-head-index", "Index"));
+    head.append(element("span", "tree-head-col", "Search"));
     rows.append(head);
 
     // The trees' roots: the drives (a full browser), so any folder anywhere can be picked.
@@ -622,7 +740,7 @@ async function renderTree() {
       rows.append(await treeRow(drive, 0, roots, skipped, searchRoots, searchSkipped));
     }
   } catch (error) {
-    rows.append(element("div", "empty", "树加载失败: " + String(error)));
+    rows.append(element("div", "empty", "Couldn't load the tree: " + String(error)));
   }
 }
 
@@ -660,11 +778,11 @@ async function treeRow(path, depth, roots, skipped, searchRoots, searchSkipped) 
   };
   line.append(expand);
 
-  // "索引" column: a state tag + an action button (建立/全部/删除索引) + 导出索引 when anything is indexed.
+  // "Index" column: a state tag + an action button (Build/Index all/Drop index) + Export index when anything is indexed.
   // No bare checkbox: the action tells the person exactly what clicking it will do.
   line.append(treeIndexCell(path, indexMark));
-  // "搜索" column: a tri-state box (on = shows up in results, off = paused without deleting the index).
-  line.append(treeCheckbox(searchMark, "搜索", "search", (mark) => setTreeMark(path, mark, "search")));
+  // "Search" column: a tri-state box (on = shows up in results, off = paused without deleting the index).
+  line.append(treeCheckbox(searchMark, "Search", "search", (mark) => setTreeMark(path, mark, "search")));
   line.append(element("span", "tree-name", nameOf(path) || path));
   row.append(line);
 
@@ -679,7 +797,7 @@ async function treeRow(path, depth, roots, skipped, searchRoots, searchSkipped) 
   return row;
 }
 
-/// A tri-state checkbox with a visible word label (so "索引" vs "搜索" aren't two bare boxes).
+/// A tri-state checkbox with a visible word label (so "Index" vs "Search" aren't two bare boxes).
 function treeCheckbox(mark, label, dimension, onclick) {
   const wrap = element("label", "tree-check-label");
   const box = element("input", "tree-check");
@@ -692,40 +810,40 @@ function treeCheckbox(mark, label, dimension, onclick) {
   return wrap;
 }
 
-/// The "索引" cell: a state tag (已索引 / 部分索引 / 未索引) plus an explicit action button, so the person always knows
+/// The "Index" cell: a state tag (Indexed / Partial / Not indexed) plus an explicit action button, so the person always knows
 /// what clicking will do. `mark` is the folder's index state (on/mixed/off). The button does one named thing:
-/// 建立索引 (off → on), 全部索引 (mixed → on), or 删除索引 (on → off). When anything sits in the index here, an
-/// extra "导出索引" button pulls the folder into a self-contained slice.
+/// Build index (off → on), Index all (mixed → on), or Drop index (on → off). When anything sits in the index here, an
+/// extra "Export index" button pulls the folder into a self-contained slice.
 function treeIndexCell(path, mark) {
   const cell = element("div", "tree-index-cell");
   cell.dataset.path = path;
 
   const tag = element("span", "tree-index-tag");
   tag.dataset.state = mark;
-  tag.textContent = mark === "on" ? "已索引" : mark === "mixed" ? "部分索引" : "未索引";
+  tag.textContent = mark === "on" ? "Indexed" : mark === "mixed" ? "Partial" : "Not indexed";
   cell.append(tag);
 
   // The one action button, labelled by what it does.
   const action = element("button", "tree-index-action");
-  action.textContent = mark === "on" ? "删除索引" : (mark === "mixed" ? "全部索引" : "建立索引");
+  action.textContent = mark === "on" ? "Drop index" : (mark === "mixed" ? "Index all" : "Build index");
   action.onclick = () => indexTreeAction(path, mark);
   cell.append(action);
 
   // Export makes sense once something is in the index here (on, or mixed).
   if (mark !== "off") {
     const exportBtn = element("button", "tree-index-action tree-index-export");
-    exportBtn.textContent = "导出索引";
+    exportBtn.textContent = "Export index";
     exportBtn.onclick = () => exportIndexTree(path);
     cell.append(exportBtn);
   }
   return cell;
 }
 
-/// A folder's index action button (建立/全部/删除索引). A delete asks first — the index is rebuilt only by re-scanning,
+/// A folder's index action button (Build/Index all/Drop index). A delete asks first — the index is rebuilt only by re-scanning,
 /// so it deserves a confirmation. "build" and "delete" both persist through `set_index_folder`; the difference is only
 /// the confirmation and the wording, so the person knows what will happen.
 async function indexTreeAction(path, mark) {
-  // on ⇒ delete (ask first); off/mixed ⇒ build (建立索引 / 全部索引), no confirmation needed.
+  // on ⇒ delete (ask first); off/mixed ⇒ build (Build index / Index all), no confirmation needed.
   const deleting = mark === "on";
   if (deleting && !(await confirmDeleteIndex(path))) return;
   try {
@@ -738,11 +856,11 @@ async function indexTreeAction(path, mark) {
   refreshTreeMarks();
 }
 
-/// "删除索引" 的确认：说明索引会离开、需要重扫才能回来。
+/// Drops a folder's index after confirmation: its files leave DigUp and re-adding the folder re-scans it.
 function confirmDeleteIndex(path) {
   return new Promise((resolve) => {
     const name = nameOf(path) || path;
-    if (window.confirm(`删除「${name}」的索引？\n\n它的文件会从 DigUp 离开，之后再添加这个文件夹需要重新扫描索引。`)) {
+    if (window.confirm(`Drop the index of “${name}”?\n\nIts files leave DigUp; adding this folder again will re-scan it.`)) {
       resolve(true);
     } else {
       resolve(false);
@@ -750,7 +868,7 @@ function confirmDeleteIndex(path) {
   });
 }
 
-/// 导出单个文件夹的索引为一个自足切片（.sqlite），走已有的 export op。
+/// Exports a single folder's index as a self-contained slice (.sqlite), via the existing export op.
 async function exportIndexTree(path) {
   const to = await invoke("pick_save_file");
   if (!to) return;
@@ -869,6 +987,7 @@ async function refresh() {
   renderStatus();
   renderFolders();
   await renderTree();
+  renderProfiles();
   renderFields();
   renderStorage();
   renderSliceFolders();
@@ -907,6 +1026,7 @@ async function start() {
   $("slice-export").onclick = () => exportSlice().catch(fail);
   $("slice-import").onclick = () => importSlice().catch(fail);
   $("slice-forget").onclick = () => forgetSlice().catch(fail);
+  $("add-profile").onclick = () => newProfile().catch(fail);
   showTab(asked || "general");
 }
 

@@ -43,6 +43,9 @@ public final class Searcher {
     private var fileKind: [Int64: FileKind] = [:]
     /// Each file's content id (`files.content_id`) for de-dup: results are gathered one per content, not one per path.
     private var fileToContent: [Int64: Int64] = [:]
+    /// Each file's path, for narrowing a search to a set of folders (the "profile" case) *before* scoring — a path
+    /// outside the chosen folders must not compete for the top-k slots.
+    private var filePath: [Int64: String] = [:]
     public private(set) var vectorSource: String?
     /// False after `releaseVectors()` (or `loadVectors: false`): keyword search still works, and the next search with
     /// a query vector loads them again.
@@ -106,9 +109,11 @@ public final class Searcher {
     private func reloadFiles() throws {
         fileKind.removeAll(keepingCapacity: true)
         fileToContent.removeAll(keepingCapacity: true)
-        try store.db.query("SELECT id, kind, content_id FROM files") { row in
+        filePath.removeAll(keepingCapacity: true)
+        try store.db.query("SELECT id, kind, content_id, path FROM files") { row in
             fileKind[row.int(0)] = FileKind(rawValue: row.text(1) ?? "")
             if !row.isNull(2) { fileToContent[row.int(0)] = row.int(2) }
+            if let path = row.text(3) { filePath[row.int(0)] = path }
         }
         vectorSource = try store.meta("vector_source")
     }
@@ -123,12 +128,26 @@ public final class Searcher {
     public func search(_ text: String, queryVector: [Float]?, kinds: Set<FileKind>? = nil, limit: Int = 20,
                        zGate: Double = 2.0, wordWeight: Double? = nil, prefixLast: Bool = false,
                        dedupe: Bool = true, filename: String? = nil, filenameCase: Bool = false,
-                       filenameWord: Bool = false, filenamePath: Bool = false) throws -> [SearchHit] {
+                       filenameWord: Bool = false, filenamePath: Bool = false,
+                       roots: [String]? = nil, skipped: [String] = []) throws -> [SearchHit] {
         let wordWeight = wordWeight ?? (isCode ? Self.codeWordWeight : Self.wordWeight)
         if queryVector != nil, !vectorsLoaded { try reload() }
         let fileKind = self.fileKind
         let fileToContent = self.fileToContent
-        let allowed = { (file: Int64) -> Bool in kinds == nil || fileKind[file].map { kinds!.contains($0) } ?? false }
+        // Files inside the chosen folders (nil roots = every indexed file), minus the folders skipped inside them.
+        // Computed once, then each row just tests membership, so narrowing the candidate set happens *before* scoring —
+        // a file outside the profile can't crowd the profile's results out of the top-k.
+        let withinRoots: Set<Int64>? = roots.map { wanted in
+            var chosen = Set<Int64>()
+            for (id, path) in filePath where FolderSelection.isSearched(path, folders: wanted, skipped: skipped) {
+                chosen.insert(id)
+            }
+            return chosen
+        }
+        let allowed = { (file: Int64) -> Bool in
+            if let withinRoots, !withinRoots.contains(file) { return false }
+            return kinds == nil || fileKind[file].map { kinds!.contains($0) } ?? false
+        }
         // With de-dup off, each path is its own result (`fileToContent` is ignored so files key as themselves).
         let contentOf = { (file: Int64) -> Int64 in dedupe ? (fileToContent[file] ?? file) : file }
 

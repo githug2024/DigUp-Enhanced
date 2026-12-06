@@ -55,7 +55,7 @@ const selection = {
       && !this.skipped.some((skip) => inside(skip, folder) && (same(path, skip) || inside(path, skip))));
   },
   /// A folder's checkbox: on (itself searched), mixed (some deeper folder is searched/skipped), or off. Mixed reaches
-  /// through any number of levels, so an ancestor shows "部分索引" when a descendant is chosen (or skipped).
+  /// through any number of levels, so an ancestor shows "Partial" when a descendant is chosen (or skipped).
   mark(folder) {
     if (this.isSearched(folder)) {
       // Searched, but some deeper folder is skipped → mixed.
@@ -261,8 +261,8 @@ function fillEstimate(slot, path) {
   slot.textContent = files + time;
 }
 
-/// The "索引" cell for setup's tree: a state tag (已索引 / 部分索引 / 未索引) plus one explicit action button, like
-/// Settings. Clicking "建立索引"/"全部索引" checks the folder (selection.setFolder on) and estimates it; "删除索引"
+/// The "Index" cell for setup's tree: a state tag (Indexed / Partial / Not indexed) plus one explicit action button, like
+/// Settings. Clicking "Build index"/"Index all" checks the folder (selection.setFolder on) and estimates it; "Drop index"
 /// un-checks it. Since setup hasn't applied anything yet, a delete is just an un-tick and needs no confirmation.
 function setupIndexCell(path, mark) {
   const cell = element("div", "setup-index-cell");
@@ -270,11 +270,11 @@ function setupIndexCell(path, mark) {
 
   const tag = element("span", "tree-index-tag");
   tag.dataset.state = mark;
-  tag.textContent = mark === "on" ? "已索引" : mark === "mixed" ? "部分索引" : "未索引";
+  tag.textContent = mark === "on" ? "Indexed" : mark === "mixed" ? "Partial" : "Not indexed";
   cell.append(tag);
 
   const action = element("button", "tree-index-action");
-  action.textContent = mark === "on" ? "删除索引" : (mark === "mixed" ? "全部索引" : "建立索引");
+  action.textContent = mark === "on" ? "Drop index" : (mark === "mixed" ? "Index all" : "Build index");
   action.onclick = () => setupIndexAction(path, mark);
   cell.append(action);
   return cell;

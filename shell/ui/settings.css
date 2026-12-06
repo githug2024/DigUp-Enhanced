@@ -83,7 +83,7 @@ select.field {
 .privacy-text { font-size: 12px; color: var(--secondary); line-height: 1.5; margin: 0; }
 .problem { color: #c4441c; }
 
-/* The directory tree: a folder row with an expand arrow, two labelled tri-state boxes (索引 / 搜索), and the name. */
+/* The directory tree: a folder row with an expand arrow, two labelled tri-state boxes (Index / Search), and the name. */
 .tree-head { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 11px; color: var(--secondary); }
 .tree-head-name { flex: 1; min-width: 0; padding-left: 22px; }
 .tree-head-col { flex: none; width: 52px; text-align: center; }
@@ -98,7 +98,7 @@ select.field {
 .tree-check-label { flex: none; width: 52px; display: flex; align-items: center; justify-content: center; gap: 3px; cursor: pointer; }
 .tree-check { accent-color: var(--accent); cursor: pointer; }
 .tree-check-text { font-size: 11px; color: var(--secondary); }
-/* The 索引 cell: a state tag + an explicit action button (+ 导出索引, once something's indexed). */
+/* The Index cell: a state tag + an explicit action button (+ Export index, once something's indexed). */
 .tree-index-cell { flex: none; width: 190px; min-width: 190px; display: flex; align-items: center; gap: 5px; }
 .tree-index-tag { flex: none; font-size: 11px; font-weight: 500; padding: 1px 7px; border-radius: 99px; white-space: nowrap; }
 .tree-index-tag[data-state="on"] { background: rgba(74, 136, 74, 0.22); color: #5b9a5b; }
@@ -118,3 +118,12 @@ select.field {
 #ghost-rows .row .side { display: flex; align-items: center; gap: 10px; }
 .ghost-export { color: var(--accent, #4a8); }
 .ghost-drop { color: #c4441c; }
+
+/* The search-profile editor: an inline panel of already-indexed folders to tick. */
+.side-gap { display: inline-block; width: 8px; }
+.profile-editor { border-top: 1px solid var(--line); padding: 10px 12px 8px; }
+.profile-editor-list { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; max-height: 220px; overflow-y: auto; }
+.profile-opt { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0; cursor: pointer; }
+.profile-opt input { flex: none; accent-color: var(--accent); }
+.profile-opt .text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--secondary); }
+.profile-editor-actions { display: flex; justify-content: flex-end; gap: 8px; }

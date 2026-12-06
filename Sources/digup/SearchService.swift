@@ -157,17 +157,16 @@ final class SearchService: @unchecked Sendable {   // its state is guarded by `l
                 guard let codeSearcher else { return ["hits": [], "strong": 0, "meaning": false] }
                 hits = try codeSearcher.search(text, queryVector: vector, limit: limit, prefixLast: prefixLast,
                                                dedupe: dedupe, filename: filename, filenameCase: filenameCase,
-                                               filenameWord: filenameWord, filenamePath: filenamePath).filter {
-                    FolderSelection.isSearched($0.path, folders: codeRoots, skipped: codeSkipped)
-                        && FileManager.default.fileExists(atPath: $0.path)
-                }
+                                               filenameWord: filenameWord, filenamePath: filenamePath,
+                                               roots: codeRoots, skipped: codeSkipped)
+                    .filter { FileManager.default.fileExists(atPath: $0.path) }
             } else {
                 hits = try searcher.search(text, queryVector: vector, kinds: kinds, limit: limit, prefixLast: prefixLast,
                                            dedupe: dedupe, filename: filename, filenameCase: filenameCase,
-                                           filenameWord: filenameWord, filenamePath: filenamePath)
+                                           filenameWord: filenameWord, filenamePath: filenamePath,
+                                           roots: roots, skipped: skipped)
                     .filter {
-                        FolderSelection.isSearched($0.path, folders: roots, skipped: skipped)
-                            && !types.contains(($0.path as NSString).pathExtension.lowercased())
+                        !types.contains(($0.path as NSString).pathExtension.lowercased())
                             && FileManager.default.fileExists(atPath: $0.path)
                     }
             }

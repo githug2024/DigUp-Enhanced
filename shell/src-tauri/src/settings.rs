@@ -48,6 +48,22 @@ pub struct Settings {
     pub processor_only: bool,
     /// When DigUp last checked for updates (seconds since 1970).
     pub update_checked: u64,
+    /// Named search profiles ("Work", "Games", …), each a set of folders to search. Switching a profile changes only the
+    /// *search* set — it never rebuilds the index. `active_profile` names the one in effect (None: the built-in "all").
+    #[serde(default)]
+    pub profiles: Vec<Profile>,
+    /// The active profile's name, or `None` for the built-in "all" (= search everything indexed).
+    pub active_profile: Option<String>,
+}
+
+/// A named search profile: the folders whose index shows up in search while it's active. These are a *search* set only —
+/// what's indexed is still decided by `folders`/`skipped`, shared across all profiles (so a file is embedded once, then
+/// shown or hidden per profile without re-indexing).
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Profile {
+    pub name: String,
+    pub folders: Vec<String>,
 }
 
 /// The window's size inside its frame (logical pixels), where it was (physical; Wayland doesn't tell), and whether it
@@ -80,6 +96,22 @@ impl Settings {
         self.search_roots.iter().filter(|root| {
             self.folders.iter().any(|indexed| root.as_str() == indexed.as_str() || root.starts_with(indexed.as_str()))
         }).cloned().collect()
+    }
+
+    /// The folders searched right now: the active profile's set when one is active, otherwise the usual "all" (the
+    /// indexed ⇒ searched default). Always narrowed to the indexed set, so a profile listing a folder whose index was
+    /// dropped simply doesn't search it.
+    pub fn active_search_folders(&self) -> Vec<String> {
+        let wanted = match &self.active_profile {
+            Some(name) => self.profiles.iter().find(|p| &p.name == name).map(|p| p.folders.clone()).unwrap_or_default(),
+            None => return self.effective_search_roots(),
+        };
+        if wanted.is_empty() {
+            return Vec::new();   // an explicit empty profile searches nothing
+        }
+        wanted.into_iter().filter(|root| {
+            self.folders.iter().any(|indexed| root.as_str() == indexed.as_str() || root.starts_with(indexed.as_str()))
+        }).collect()
     }
 
     /// Written whole to a temporary file first, so a crash never leaves half of it.

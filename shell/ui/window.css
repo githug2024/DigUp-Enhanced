@@ -135,6 +135,17 @@ svg { display: block; }
 .tool svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 #more svg { fill: currentColor; stroke: none; }
 
+/* The search-profile picker: a text pill in the search bar, wider than the icon tools. */
+.tool.profile {
+  width: auto;
+  min-width: 40px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.tool.profile::after { content: " ▾"; color: var(--tertiary, var(--secondary)); }
+
 /* The filename filter: a second row under the search bar, shown by the filename toggle. */
 .filename-filter {
   display: flex;

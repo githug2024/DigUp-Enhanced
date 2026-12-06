@@ -598,12 +598,15 @@ fn debug_report(app: AppHandle, shell: State<'_, Arc<Shell>>, report: Value) {
 #[tauri::command]
 fn window_info(shell: State<'_, Arc<Shell>>) -> Value {
     let search = shell.window_search.lock().unwrap().take();
+    let settings = shell.settings.lock().unwrap().clone();
     json!({
         "folders": shell.folders(),
         "hotkey": (shell.shortcut != Method::ByHand).then(|| shell.hotkey_text()),
         "state": shell.snapshot(),
         "search": search.map(|(query, kind)| json!({"query": query, "kind": kind})),
         "hasCode": !shell.code_folders().is_empty(),
+        "profiles": settings.profiles,
+        "activeProfile": settings.active_profile,
         "debugQuery": shell.options.debug_window,
         "debugSettings": shell.options.debug_settings,
         "debugCopy": shell.options.debug_copy,
@@ -728,7 +731,8 @@ fn main() {
             ask, estimate, setup_info, pick_folders, pick_save_file, pick_slice_file, list_folder_children, list_drives, apply_setup_folders, finish_setup, open_path, open_code, reveal, hide_panel, panel_height,
             panel_area, settings_info, set_open_at_login, set_center_panel, set_processor_only, debug_query, debug_report, window_info,
             app_state, open_window, open_settings, choose_folders, index_now, quit_app, close_window, pause_indexing,
-            remove_folder, set_index_folder, set_search_folder, set_skipped, set_skip_types, set_index_hours, code_setup_info, set_code_folders, choose_code_folders,
+            remove_folder, set_index_folder, set_search_folder, save_profile, delete_profile, set_active_profile,
+            set_skipped, set_skip_types, set_index_hours, code_setup_info, set_code_folders, choose_code_folders,
             remove_code_folder, turn_off_code, set_code_editor, window_resized, copy_file, drag_out, set_hotkey, hold_hotkey,
             set_tray_click, check_for_updates, offer_update, set_update_checks, open_licenses
         ])
@@ -760,11 +764,6 @@ fn setup(app: &mut tauri::App, options: Options) -> Result<(), Box<dyn std::erro
         None => app.path().app_config_dir()?.join("settings.json"),
     };
     let settings = Settings::load(&settings_path);
-    let roots: Vec<String> = if options.roots.is_empty() {
-        settings.folders.clone()
-    } else {
-        options.roots.iter().map(|root| root.display().to_string()).collect()
-    };
     let code_folders: Vec<String> = if options.code_roots.is_empty() {
         settings.code_folders.clone()
     } else {
@@ -940,11 +939,12 @@ fn apply_folders(app: &AppHandle) {
     watch_folders(app);
 }
 
-/// The search service's "folders": what it *searches* — the search set (which may be narrower than the indexed set),
-/// so pausing a folder keeps its index while removing it from results. Code folders ride along plainly.
+/// The search service's "folders": what it *searches* — the active search set (a profile when one is active, else the
+/// "all" default), which may be narrower than the indexed set, so pausing a folder keeps its index while removing it
+/// from results. Code folders ride along plainly.
 fn folders_request(shell: &Shell) -> Value {
     let settings = shell.settings.lock().unwrap().clone();
-    json!({"op": "folders", "roots": settings.effective_search_roots(), "skipped": settings.search_skipped,
+    json!({"op": "folders", "roots": settings.active_search_folders(), "skipped": settings.search_skipped,
            "types": settings.skip_types,
            "code_roots": shell.code_folders(), "code_skipped": settings.code_skipped})
 }
@@ -1309,6 +1309,8 @@ fn settings_info(app: AppHandle, shell: State<'_, Arc<Shell>>) -> Value {
         "skipped": settings.skipped,
         "searchRoots": settings.effective_search_roots(),
         "searchSkipped": settings.search_skipped,
+        "profiles": settings.profiles,
+        "activeProfile": settings.active_profile,
         "skipTypes": settings.skip_types,
         "indexHours": {"on": settings.index_hours_on, "start": settings.index_hours.start, "end": settings.index_hours.end},
         "storage": storage(&shell),
@@ -1461,6 +1463,59 @@ fn set_search_folder(app: AppHandle, shell: State<'_, Arc<Shell>>, folder: Strin
             settings.search_roots.retain(|path| path != &folder);
             settings.search_skipped.retain(|path| !inside(path));
         }
+        settings.save(&shell.settings_path).map_err(|error| format!("can't save the settings: {error}"))?;
+    }
+    apply_folders(&app);
+    Ok(())
+}
+
+/// Adds a search profile, or overwrites one with the same `name`. `folders` is that profile's search set. A profile only
+/// changes the *search* set — indexing is unchanged (so a file already indexed is shown or hidden without re-embedding).
+#[tauri::command]
+fn save_profile(app: AppHandle, shell: State<'_, Arc<Shell>>, name: String, folders: Vec<String>) -> Result<(), String> {
+    {
+        let mut settings = shell.settings.lock().unwrap();
+        if name.trim().is_empty() {
+            return Err("a profile needs a name".to_string());
+        }
+        if let Some(existing) = settings.profiles.iter_mut().find(|p| p.name == name) {
+            existing.folders = folders;
+        } else {
+            settings.profiles.push(crate::settings::Profile { name, folders });
+        }
+        settings.save(&shell.settings_path).map_err(|error| format!("can't save the settings: {error}"))?;
+    }
+    apply_folders(&app);
+    Ok(())
+}
+
+/// Drops a search profile. If it was active, search falls back to the built-in "all".
+#[tauri::command]
+fn delete_profile(app: AppHandle, shell: State<'_, Arc<Shell>>, name: String) -> Result<(), String> {
+    {
+        let mut settings = shell.settings.lock().unwrap();
+        settings.profiles.retain(|p| p.name != name);
+        if settings.active_profile.as_deref() == Some(name.as_str()) {
+            settings.active_profile = None;
+        }
+        settings.save(&shell.settings_path).map_err(|error| format!("can't save the settings: {error}"))?;
+    }
+    apply_folders(&app);
+    Ok(())
+}
+
+/// Switches the active search profile. An empty name means the built-in "all" (search everything indexed).
+#[tauri::command]
+fn set_active_profile(app: AppHandle, shell: State<'_, Arc<Shell>>, name: Option<String>) -> Result<(), String> {
+    {
+        let mut settings = shell.settings.lock().unwrap();
+        let name = name.filter(|n| !n.trim().is_empty());
+        if let Some(n) = &name {
+            if !settings.profiles.iter().any(|p| &p.name == n) {
+                return Err(format!("no profile named {n}"));
+            }
+        }
+        settings.active_profile = name;
         settings.save(&shell.settings_path).map_err(|error| format!("can't save the settings: {error}"))?;
     }
     apply_folders(&app);
