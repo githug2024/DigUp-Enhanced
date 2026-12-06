@@ -1,20 +1,24 @@
-# DigUp Enhanced（增强版）
+# DigUp-Enhanced
 
-> ⚡ **这是 [DigUp](https://github.com/ARahim3/DigUp) 的增强 fork**，原作者 [ARahim3](https://github.com/ARahim3)。在原有「用自然语言搜索本地文件」的基础上，增强了文件与索引管理能力。所有新功能保持本地运行，不联网、不上传。
->
-> ⚡ **This is an enhanced fork of [DigUp](https://github.com/ARahim3/DigUp) by [ARahim3](https://github.com/ARahim3).** It keeps everything original and adds stronger file & index management. Everything still runs locally.
+<p align="center">
+<b>English</b> · <a href="README.zh-CN.md">中文</a>
+</p>
 
-## 新增功能 / What's New
+> ⚡ **DigUp-Enhanced is a community fork of [DigUp](https://github.com/ARahim3/DigUp) by [ARahim3](https://github.com/ARahim3).** It keeps everything original and adds stronger file & index management — search profiles, a full disk folder tree, index slices, filename filtering and China-friendly model mirrors. Everything still runs locally: no account, no upload.
 
-- **📁 完整磁盘目录树 / Full disk folder tree** — 像 WizTree · Everything 一样浏览整个磁盘的文件夹树（盘符为根、懒加载）。每个文件夹有**两个独立维度**：**索引**（是否扫描保留）与**搜索**（是否出现在结果里），支持「暂停搜索、保留索引」。
-- **🧩 内容去重 / Content de-duplication** — 相同内容的文件只嵌入一次，多条路径共享同一份内容指纹（XXH3-128），移动/复制/重名不重复占用索引。
-- **🔍 文件名过滤 / Filename filter** — 搜索框旁独立的文件名输入框，纯过滤（与语义搜索取交集），支持 `*`/`?` 通配符，可选区分大小写 / 全字匹配 / 匹配路径。
-- **💾 索引切片 / Index slices** — 按子文件夹导出索引为独立 `.sqlite` 切片，可导入合并（路径冲突时新特征码覆盖旧路径），按引用计数删除孤儿内容。
-- **👻 残留索引树 / Left-behind index** — 路径失效（拔盘、删文件夹）但索引仍在的文件夹，单独列出，可导出备份或彻底清除。
+## What's new in this fork
 
-## 原项目介绍 / Original README
+- **🔎 Search profiles** — name sets of folders and switch between them instantly. Only the *search* set changes; indexing is untouched, and results are narrowed *before* scoring, so a folder outside the profile can't crowd into the top-k.
+- **📁 Full disk folder tree** — browse every drive's folder tree (drive letters at the root, lazy-loaded), WizTree-style. Each folder has two independent states — **index** (is it scanned and kept) and **search** (does it show up in results) — so you can pause searching a folder while keeping its index.
+- **🧩 Identical files are indexed once** — files with byte-for-byte identical content share one index entry (a single XXH3-128 content fingerprint), so moving, copying or renaming a file never re-indexes it. Your files are never changed, renamed or deleted.
+- **🔍 Filename filter** — a dedicated filename box beside the search (a pure filter, intersected with semantic search), supporting `*` / `?` wildcards and case-sensitive / whole-word / match-path toggles.
+- **💾 Index slices** — export a subfolder's index as a self-contained `.sqlite` slice, merge it into another computer's index (a new fingerprint wins a path conflict), and drop orphaned content by reference count.
+- **👻 Left-behind index** — folders whose path is gone (drive unplugged, folder deleted) but whose index is still there, listed separately, ready to export as a backup or forget entirely.
+- **📡 Model download source** — choose huggingface.co or the hf-mirror.com community mirror on first launch (Settings → General), for places where huggingface.co is unreachable or slow.
 
-> 以下为 [ARahim3/DigUp](https://github.com/ARahim3/DigUp) 的原始说明，介绍搜索原理、安装、用法、构建等。
+## How it works
+
+> The sections below are the original [ARahim3/DigUp](https://github.com/ARahim3/DigUp) README, which explains the search itself, installing, usage and building. It remains accurate for this fork.
 
 ---
 
@@ -26,17 +30,14 @@
 Search the files on your computer by what's in them, with Google DeepMind's
 <a href="https://huggingface.co/google/embeddinggemma-2">EmbeddingGemma 2</a>.</p>
 
-<p align="center"><a href="https://github.com/ARahim3/DigUp/releases/latest"><b>Download for Mac</b></a> ·
-<a href="https://github.com/ARahim3/DigUp/releases/tag/v0.7.0-beta.3"><b>Windows (beta)</b></a> ·
-<a href="https://github.com/ARahim3/DigUp/releases/tag/v0.7.0-beta.3"><b>Linux (beta)</b></a><br>
+<p align="center"><a href="https://github.com/githug2024/DigUp-Enhanced/releases/latest"><b>Download for Windows</b></a><br>
 <sub>Free and open source. Everything runs on your computer.</sub></p>
 
 <p align="center">
-<a href="https://github.com/ARahim3/DigUp/stargazers"><img src="https://img.shields.io/github/stars/ARahim3/DigUp?style=flat-square" alt="GitHub stars"></a>
-<a href="https://github.com/ARahim3/DigUp/releases"><img src="https://img.shields.io/github/downloads/ARahim3/DigUp/total?style=flat-square" alt="Downloads"></a>
-<a href="https://github.com/ARahim3/DigUp/releases/latest"><img src="https://img.shields.io/github/v/release/ARahim3/DigUp?style=flat-square" alt="Latest release"></a>
-<a href="LICENSE"><img src="https://img.shields.io/github/license/ARahim3/DigUp?style=flat-square" alt="MIT license"></a><br>
-<a href="https://trendshift.io/repositories/295333?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-295333" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/295333/daily?language=Swift" alt="ARahim3/DigUp on Trendshift: #1 repository of the day for Swift" width="250" height="55"></a>
+<a href="https://github.com/githug2024/DigUp-Enhanced/stargazers"><img src="https://img.shields.io/github/stars/githug2024/DigUp-Enhanced?style=flat-square" alt="GitHub stars"></a>
+<a href="https://github.com/githug2024/DigUp-Enhanced/releases"><img src="https://img.shields.io/github/downloads/githug2024/DigUp-Enhanced/total?style=flat-square" alt="Downloads"></a>
+<a href="https://github.com/githug2024/DigUp-Enhanced/releases/latest"><img src="https://img.shields.io/github/v/release/githug2024/DigUp-Enhanced?style=flat-square" alt="Latest release"></a>
+<a href="LICENSE"><img src="https://img.shields.io/github/license/githug2024/DigUp-Enhanced?style=flat-square" alt="MIT license"></a>
 </p>
 
 <p align="center"><img src="docs/demo.gif" width="800" alt="DigUp's search panel on a Mac, on Windows and on Linux: a zebra in a video, a podcast minute, a clause in a lease, a dog on the beach in English, Bengali and Arabic, and code that opens in Zed."></p>
@@ -71,37 +72,25 @@ once a day. The update check sends nothing about your files, and you can turn it
 ## Install
 
 > [!NOTE]
-> DigUp is published only here, on this repository's Releases page, and at [digup.arahim.dev](https://digup.arahim.dev).
-> Other sites offering DigUp aren't the project's; don't download from them.
+> DigUp-Enhanced is published only here, on this repository's Releases page.
+> Other sites offering it aren't this project's; don't download from them.
 
-**Mac.** Download the DMG from [Releases](https://github.com/ARahim3/DigUp/releases/latest) and drag DigUp to
-Applications, or use Homebrew: `brew install --cask arahim3/tap/digup`. It needs an Apple Silicon Mac with macOS 14 or
-later.
-
-**Windows.** Download `DigUp_x.y.z_x64-setup.exe` from the
-[beta release](https://github.com/ARahim3/DigUp/releases/tag/v0.7.0-beta.3) and run it. It installs for you only, with
+**Windows.** Download `DigUp-Enhanced_0.1.0_x64-setup.exe` from
+[Releases](https://github.com/githug2024/DigUp-Enhanced/releases/latest) and run it. It installs for you only, with
 no admin rights. Windows may say it doesn't recognize the app, because the installer isn't signed yet: choose More
 info, then Run anyway. It needs 64-bit Windows 10 or 11.
 
-**Linux.** On Ubuntu, Debian, Mint and the like, download the .deb and install it:
+> The Mac and Linux builds aren't published by this fork yet; for those, see the upstream
+> [DigUp](https://github.com/ARahim3/DigUp) project.
 
-```sh
-sudo apt install ./DigUp_x.y.z_amd64.deb
-```
+Then, on Windows:
 
-The package is called `dig-up`, because Debian already has an unrelated `digup`. Anywhere else, download the
-AppImage, make it executable and run it. Both are for 64-bit Intel and AMD processors and work on Ubuntu 22.04,
-Debian 12, Mint 21 and newer.
-
-Then, on any of them:
-
-1. Open DigUp. While the model downloads (865 MB, once), pick the folders to search: whole folders, or only some of
+1. Open DigUp-Enhanced. While the model downloads (865 MB, once), pick the folders to search: whole folders, or only some of
    their subfolders. DigUp shows how long the first pass will take for each, measured on your computer.
-2. Press the shortcut in any app and describe what you're looking for: **⇧⌘Space** on a Mac, **Ctrl+Shift+Space** on
-   Windows and Linux.
+2. Press the shortcut in any app and describe what you're looking for: **Ctrl+Shift+Space**.
 
-DigUp keeps itself up to date: the Mac app, the Windows installer and the AppImage install updates with one click.
-With the .deb, DigUp tells you when there's a new version and opens its release page.
+DigUp-Enhanced keeps the model download configurable (huggingface.co or hf-mirror.com, in Settings → General); the
+upstream DigUp's self-update mechanism isn't used by this fork.
 
 ## Using it
 
@@ -208,7 +197,7 @@ Tools, switch to Xcode first (`sudo xcode-select -s /Applications/Xcode.app`): t
 macros the build needs.
 
 ```sh
-git clone https://github.com/ARahim3/DigUp && cd DigUp
+git clone https://github.com/githug2024/DigUp-Enhanced && cd DigUp-Enhanced
 scripts/build-llama.sh            # llama.cpp at a pinned tag, with a one-line patch (a few minutes)
 swift build -c release && swift test
 ./build.sh                        # → build.noindex/DigUp.app
@@ -247,18 +236,15 @@ text inside screenshots is read only on a Mac, by Apple's text recognition, whic
 languages written without spaces, like Chinese, Japanese and Thai, aren't split into words.
 
 **How do I remove it?**
-On a Mac, quit it, then delete DigUp.app and `~/Library/Application Support/DigUp`, which holds the model and the
-indexes. Its settings are in `~/Library/Preferences/com.abdurrahim.DigUp.plist`. With Homebrew, `brew uninstall --cask
---zap digup` removes all of it.
 On Windows, uninstall it in Settings → Apps; tick "Delete the application data" to remove the model and the index too.
-On Linux, `sudo apt remove dig-up` (or delete the AppImage), then delete `~/.local/share/digup` (the model and the
-index), `~/.config/com.abdurrahim.DigUp`, `~/.local/share/com.abdurrahim.DigUp` and, if it opened at login,
-`~/.config/autostart/DigUp.desktop`. On GNOME, also remove its shortcut in Settings → Keyboard.
+(The upstream README also covers removing the original Mac and Linux builds.)
 
 ## Support
 
-DigUp is free and open source, and it stays that way. If it helps you and you'd like to support it, you can
-[buy me a coffee](https://arahim3.gumroad.com/l/support).
+DigUp-Enhanced is free and open source, and it stays that way. If it helps you, please star the repository and
+[share it](https://github.com/githug2024/DigUp-Enhanced). This fork builds on
+[DigUp by ARahim3](https://github.com/ARahim3/DigUp) — if you'd like to support the original author, you can
+[buy them a coffee](https://arahim3.gumroad.com/l/support).
 
 ## Thanks
 
