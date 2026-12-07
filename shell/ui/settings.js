@@ -292,8 +292,9 @@ async function setActiveProfile(name) {
   await refresh();
 }
 
-/// Edit a profile's folders: an inline checkbox panel of the *already-indexed* folders (a profile only narrows search —
-/// it never adds to the index). Checking one adds it to the profile's search set; unchecking removes it.
+/// Edit a profile's folders: an inline checkbox panel. It lists every folder the profile might search — the
+/// already-indexed folders plus any the profile already lists (even if that folder's index was dropped, so it can still
+/// be unchecked and removed from the profile). Checking one adds it to the profile's search set; unchecking removes it.
 function editProfileFolders(name) {
   const rows = $("profile-rows");
   // Remove any other open editor first.
@@ -303,22 +304,27 @@ function editProfileFolders(name) {
   const existing = (info.profiles || []).find((p) => p.name === name);
   const chosen = new Set(existing?.folders || []);
   const indexed = info.folders || [];
+  // The union of indexed folders and the profile's own folders, so a profile can also drop a folder whose index is gone.
+  const show = [...new Set([...indexed, ...chosen])];
 
   const panel = element("div", "profile-editor");
   panel.append(element("div", "note", `Which indexed folders should “${name}” search?`));
-  if (!indexed.length) {
+  if (!show.length) {
     panel.append(element("div", "empty", "No folders are indexed yet. Index some in the tree below first, then set the profile."));
     rows.append(panel);
     return;
   }
   const list = element("div", "profile-editor-list");
-  for (const folder of indexed) {
+  for (const folder of show) {
+    const isIndexed = indexed.includes(folder);
     const label = element("label", "profile-opt");
     const box = document.createElement("input");
     box.type = "checkbox";
     box.checked = chosen.has(folder);
     box.onchange = () => box.checked ? chosen.add(folder) : chosen.delete(folder);
-    label.append(box, element("span", "text", nameOf(folder) + "  —  " + shown(folder)));
+    const text = element("span", "text", nameOf(folder) + "  —  " + shown(folder));
+    if (!isIndexed) text.append(element("span", "flag", "not indexed"));
+    label.append(box, text);
     list.append(label);
   }
   panel.append(list);

@@ -132,5 +132,6 @@ select.field {
 .profile-editor-list { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; max-height: 220px; overflow-y: auto; }
 .profile-opt { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0; cursor: pointer; }
 .profile-opt input { flex: none; accent-color: var(--accent); }
-.profile-opt .text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--secondary); }
+.profile-opt .text { min-width: 0; display: inline-flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--secondary); }
+.profile-opt .text .flag { flex: none; font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 99px; background: rgba(242, 162, 42, 0.22); color: var(--text); }
 .profile-editor-actions { display: flex; justify-content: flex-end; gap: 8px; }
