@@ -17,7 +17,7 @@
 - **📡 Model download source** — choose huggingface.co or the hf-mirror.com community mirror on first launch (Settings → General), for places where huggingface.co is unreachable or slow.
 - **✨ Find Similar** — right-click any result → "Find Similar" to surface the most similar files by meaning alone, with no query to re-type.
 - **🔎 Search by a file** — the file button beside the search bar: pick any file (it need not be indexed, and it's not limited by type) and search for similar files by its content; optionally fold in a word prompt with a weight (`--prompt` / `--file-weight`).
-- **🛡️ Fixes an upstream indexing crash** — on Windows / Linux, upstream DigUp crashes (via miniz) on a `.doc` saved with a `.docx` name (an OLE2 Office binary) or on a `.docx` left half-written by an interrupted cloud sync, halting the whole index. This fork validates the zip header and the end-of-central-directory record before unzipping, so those broken files are skipped as "not a zip file" and indexing continues.
+- **🛡️ Fixes an upstream indexing crash** — on Windows / Linux, upstream DigUp crashes (via miniz) on a `.doc` saved with a `.docx` name (an OLE2 Office binary) or on a `.docx` left half-written by an interrupted cloud sync, halting the whole index. This fork validates the zip header and the end-of-central-directory record before unzipping, so those broken files are skipped as "not a zip file" and indexing continues. This fix is contributed back upstream ([PR #221](https://github.com/ARahim3/DigUp/pull/221)).
 
 ## How it works
 

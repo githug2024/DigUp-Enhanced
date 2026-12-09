@@ -17,7 +17,7 @@
 - **📡 模型下载源 / Model download source** — 首次启动时可选 huggingface.co 或 hf-mirror.com 社区镜像（Settings → General），解决国内下载难的问题。
 - **✨ 找相似文件 / Find Similar** — 右键任一结果 →「Find Similar」，按语义找出内容最相近的其它文件（纯含义匹配，无需再输入查询词）。
 - **🔎 以文件搜文件 / Search by a file** — 搜索栏旁的文件按钮：挑一个任意文件（**不必已索引**，也不限类型），用它的内容去搜相似文件；还能叠一段文字 prompt 做加权融合（`--prompt` / `--file-weight`）。
-- **🛡️ 修复上游索引崩溃 / Fixes an upstream indexing crash** — 上游 DigUp 在 Windows / Linux 上遇到「把 `.doc` 另存成 `.docx` 的 Office 二进制（OLE2 格式）」或「网盘同步中断留下的半截 `.docx`」时，解压器（miniz）会直接崩溃，使整个索引卡在原地。本 fork 会在交给解压器前先校验 zip 文件头与中央目录结尾，把这些损坏文件当作「not a zip file」跳过，索引得以继续。
+- **🛡️ 修复上游索引崩溃 / Fixes an upstream indexing crash** — 上游 DigUp 在 Windows / Linux 上遇到「把 `.doc` 另存成 `.docx` 的 Office 二进制（OLE2 格式）」或「网盘同步中断留下的半截 `.docx`」时，解压器（miniz）会直接崩溃，使整个索引卡在原地。本 fork 会在交给解压器前先校验 zip 文件头与中央目录结尾，把这些损坏文件当作「not a zip file」跳过，索引得以继续。此修复已回馈上游（[PR #221](https://github.com/ARahim3/DigUp/pull/221)）。
 
 ---
 
