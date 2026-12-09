@@ -18,6 +18,7 @@ let usage = """
                                               "code: <words>" searches the code index
                                               --show-duplicates: one result per path, not per content (old behavior)
       digup status                            what's in the index
+      digup similar <file> [-n 10] [--json]   files like <file>, by meaning alone (no query words)
       digup speed [--model [--if-needed] [--when-quiet S] [--tries N]] [--json]
                                               this machine's speed next to the M4 Pro behind the estimates, and
                                               what indexing has measured here (costs.json in the index folder);
@@ -399,6 +400,53 @@ func search(_ args: Arguments) throws {
                  encoded.timeIntervalSince(started), searched.timeIntervalSince(encoded) * 1000))
 }
 
+/// Files like `<file>`, by meaning alone. No query words play in: the file's vectors are averaged into one
+/// representative, and every other file is scored against it.
+func similar(_ args: Arguments) throws {
+    let path = args.positional.joined(separator: " ")
+    guard !path.isEmpty else { throw CLIError("similar to what?") }
+    // Resolve ~/ and relative paths the way the shell means them, then match the index's spelling (forward slashes).
+    var fullPath = (path as NSString).expandingTildeInPath
+    if !isAbsoluteFilePath(fullPath) {
+        fullPath = FileManager.default.currentDirectoryPath + "/" + fullPath
+    }
+    fullPath = FolderSelection.realPath((fullPath as NSString).standardizingPath)
+    let store = try IndexStore(directory: args.indexFolder, file: IndexStore.mainFile)
+    let searcher = try Searcher(store: store)
+    guard let file = try searcher.fileID(ofPath: fullPath) else {
+        throw CLIError("not in the index: \(fullPath)")
+    }
+    let hits = try searcher.similar(toFile: file, limit: args.values["-n"].flatMap(Int.init) ?? 10,
+                                    zGate: args.zGate)
+    if args.flags.contains("--json") {
+        let rows = hits.map(hitFields)
+        let data = try JSONSerialization.data(withJSONObject: rows, options: [.prettyPrinted, .sortedKeys])
+        print(String(data: data, encoding: .utf8) ?? "[]")
+        return
+    }
+    if hits.isEmpty { print("nothing like it") }
+    for (rank, hit) in hits.enumerated() {
+        let place = location(hit)
+        print("\(lpad("\(rank + 1)", 2)). \(pad(hit.kind.rawValue, 10)) \((hit.path as NSString).lastPathComponent)"
+              + (place.isEmpty ? "" : "  [\(place)]")
+              + String(format: "   (z %.1f, cosine %.2f)", hit.z ?? 0, hit.cosine ?? 0))
+        print("      \(tilde((hit.path as NSString).deletingLastPathComponent))")
+        for other in hit.paths.dropFirst() { print("      = \(tilde((other as NSString).deletingLastPathComponent))") }
+        if let excerpt = hit.excerpt, !excerpt.isEmpty { print("      “\(excerpt.prefix(160))”") }
+    }
+}
+
+/// An absolute path: `/…` or `\…`, or a Windows drive letter like `C:\…` / `C:/…`.
+private func isAbsoluteFilePath(_ path: String) -> Bool {
+    #if os(Windows)
+    if path.hasPrefix("/") || path.hasPrefix("\\") { return true }
+    let characters = Array(path)
+    return characters.count >= 2 && characters[0].isLetter && characters[1] == ":"
+    #else
+    return path.hasPrefix("/")
+    #endif
+}
+
 func status(_ args: Arguments) throws {
     let store = try args.store()
     let counts = try store.counts()
@@ -719,6 +767,7 @@ do {
     case "estimate": try estimate(args)
     case "index": try index(args)
     case "search": try search(args)
+    case "similar": try similar(args)
     case "status": try status(args)
     case "speed": try speed(args)
     case "eval": try evaluate(args)

@@ -316,6 +316,85 @@ public final class Searcher {
         return hits
     }
 
+    /// Files like `file`, by meaning alone: the file's vectors are averaged into one representative query (a plain mean,
+    /// not k-means — the approximation is good enough for a first pass), every other file is scored against it, and the
+    /// files whose best-matching segment stands out most are returned. The file itself (and every other path holding the
+    /// same content, via `fileToContent`) is left out. No words play in — there's no query to have any.
+    public func similar(toFile file: Int64, limit: Int = 20, zGate: Double = 2.0) throws -> [SearchHit] {
+        if !vectorsLoaded { try reload() }
+        guard let matrix, !rowFile.isEmpty else { return [] }
+        // The file's own rows, in segment order (stable across reloads).
+        let sources = rowFile.indices.filter { rowFile[$0] == file }.sorted { rowSegment[$0] < rowSegment[$1] }
+        guard !sources.isEmpty else { return [] }
+        // Average the file's vectors into one representative (each is L2-normalized, so the dot is cosine).
+        var representative = [Float](repeating: 0, count: Vectors.dimension)
+        for source in sources {
+            var query = [Float](repeating: 0, count: Vectors.dimension)
+            query.withUnsafeMutableBufferPointer { target in
+                Vectors.floats(fromHalf: matrix.halves + source * Vectors.dimension, count: Vectors.dimension,
+                               to: target.baseAddress!)
+            }
+            representative = zip(representative, query).map(+)
+        }
+        let count = Float(sources.count)
+        representative = representative.map { $0 / count }
+        // Score every vector, then put each file's best segment on the same per-query z scale as search.
+        let scores = score(representative)
+        let meaning = Self.meaning(scores, rowModality, setsScale: rowSetsScale)
+        let selfContent = fileToContent[file] ?? file
+        var best: [Int64: (z: Double, cosine: Double, row: Int)] = [:]
+        for row in 0..<scores.count {
+            let candidate = rowFile[row]
+            let content = fileToContent[candidate] ?? candidate
+            if content == selfContent { continue }   // the file itself and its byte-identical copies
+            let z = meaning[row]
+            if z > (best[candidate]?.z ?? -.infinity) { best[candidate] = (z, Double(scores[row]), row) }
+        }
+        // De-duplicate to one result per content, keeping each content's best file.
+        var contentBest: [Int64: (file: Int64, z: Double, cosine: Double, row: Int)] = [:]
+        for (file, hit) in best {
+            let content = fileToContent[file] ?? file
+            if hit.z > (contentBest[content]?.z ?? -.infinity) { contentBest[content] = (file, hit.z, hit.cosine, hit.row) }
+        }
+        var hits: [SearchHit] = []
+        for (content, best) in contentBest.sorted(by: { $0.value.z > $1.value.z || ($0.value.z == $1.value.z && $0.key < $1.key) })
+            .prefix(limit) where best.z >= zGate {
+            let file = best.file
+            let segmentID = rowSegment[best.row]
+            var path = "", kind = FileKind.doc, modified = 0.0, size: Int64 = 0, info: [String: String] = [:]
+            let paths = try store.paths(of: content)
+            try store.db.query("SELECT path, kind, mtime, size, info FROM files WHERE id = ?", [.int(file)]) {
+                path = $0.text(0) ?? ""
+                kind = FileKind(rawValue: $0.text(1) ?? "") ?? .doc
+                modified = $0.double(2)
+                size = $0.int(3)
+                if let json = $0.text(4)?.data(using: .utf8) {
+                    info = (try? JSONSerialization.jsonObject(with: json) as? [String: String]) ?? [:]
+                }
+            }
+            var segment = SegmentKind.name, loc: Double?, locEnd: Double?, excerpt: String?
+            try store.db.query("SELECT kind, loc, loc_end, excerpt FROM segments WHERE id = ?", [.int(segmentID)]) {
+                segment = SegmentKind(rawValue: $0.text(0) ?? "") ?? .name
+                loc = $0.isNull(1) ? nil : $0.double(1)
+                locEnd = $0.isNull(2) ? nil : $0.double(2)
+                excerpt = $0.text(3)
+            }
+            let allPaths = paths.isEmpty ? [path] : (paths.contains(path) ? [path] + paths.filter { $0 != path } : paths)
+            hits.append(SearchHit(path: path, kind: kind, score: best.z, z: best.z, cosine: best.cosine,
+                                  keywordRank: nil, segment: segment, segmentID: segmentID, loc: loc, locEnd: locEnd,
+                                  excerpt: excerpt, modified: modified, size: size, info: info, paths: allPaths))
+        }
+        return hits
+    }
+
+    /// The `files` row id for a path, or nil when it isn't indexed. The path must match the index's spelling exactly
+    /// (forward slashes); the CLI resolves it first (`FolderSelection.realPath`).
+    public func fileID(ofPath path: String) throws -> Int64? {
+        var found: Int64?
+        try store.db.query("SELECT id FROM files WHERE path = ? LIMIT 1", [.text(path)]) { found = $0.int(0) }
+        return found
+    }
+
     /// Whether a hit's file name (or with `matchPath`, its whole path) matches `pattern`. `*` matches any run, `?` one
     /// character; when the pattern carries neither it is matched as a substring. `wholeWord` requires the match to sit on
     /// word boundaries (so "cat" won't hit "category"); `caseSensitive` makes it case-sensitive.
