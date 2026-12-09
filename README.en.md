@@ -15,6 +15,8 @@
 - **💾 Index slices** — export a subfolder's index as a self-contained `.sqlite` slice, merge it into another computer's index (a new fingerprint wins a path conflict), and drop orphaned content by reference count.
 - **👻 Left-behind index** — folders whose path is gone (drive unplugged, folder deleted) but whose index is still there, listed separately, ready to export as a backup or forget entirely.
 - **📡 Model download source** — choose huggingface.co or the hf-mirror.com community mirror on first launch (Settings → General), for places where huggingface.co is unreachable or slow.
+- **✨ Find Similar** — right-click any result → "Find Similar" to surface the most similar files by meaning alone, with no query to re-type.
+- **🔎 Search by a file** — the file button beside the search bar: pick any file (it need not be indexed, and it's not limited by type) and search for similar files by its content; optionally fold in a word prompt with a weight (`--prompt` / `--file-weight`).
 
 ## How it works
 

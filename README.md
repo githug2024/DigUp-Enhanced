@@ -15,6 +15,8 @@
 - **💾 索引切片 / Index slices** — 把某个子文件夹的索引导出为自包含 `.sqlite` 切片，可导入合并到别的电脑（路径冲突时新指纹覆盖旧路径），按引用计数清理孤儿内容。
 - **👻 残留索引 / Left-behind index** — 路径已失效（拔盘、删文件夹）但索引仍在的文件夹，单独列出，可导出备份或彻底清除。
 - **📡 模型下载源 / Model download source** — 首次启动时可选 huggingface.co 或 hf-mirror.com 社区镜像（Settings → General），解决国内下载难的问题。
+- **✨ 找相似文件 / Find Similar** — 右键任一结果 →「Find Similar」，按语义找出内容最相近的其它文件（纯含义匹配，无需再输入查询词）。
+- **🔎 以文件搜文件 / Search by a file** — 搜索栏旁的文件按钮：挑一个任意文件（**不必已索引**，也不限类型），用它的内容去搜相似文件；还能叠一段文字 prompt 做加权融合（`--prompt` / `--file-weight`）。
 
 ---
 
