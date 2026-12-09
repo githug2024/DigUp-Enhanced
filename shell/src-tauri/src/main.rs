@@ -323,9 +323,20 @@ async fn similar_file(shell: State<'_, Arc<Shell>>, path: String, prompt: Option
     let helper = shell.options.helper.clone();
     let env = shell.helper_env();
     let index = shell.index_arguments();
+    // Narrow "search by a file" to the active search set (the active profile when one is active), matching a text
+    // search; the CLI turns `--roots` into the same FolderSelection filter the search service applies.
+    let settings = shell.settings.lock().unwrap().clone();
+    let roots = settings.active_search_folders();
+    let skipped = settings.search_skipped.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let mut command = std::process::Command::new(&helper);
         command.arg("similar-file").arg(&path).args(&index).arg("--json");
+        for root in &roots {
+            command.args(["--roots", root]);
+        }
+        for folder in &skipped {
+            command.args(["--exclude", folder]);
+        }
         if let Some(prompt) = &prompt {
             if !prompt.trim().is_empty() { command.args(["--prompt", prompt]); }
         }

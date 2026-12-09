@@ -72,7 +72,7 @@ struct Arguments {
                                       "--linger", "--shot-tokens", "--code-stretch", "--encoder-idle", "--to",
                                       "--memory-limit", "--time-limit", "--tries", "--when-quiet", "--source",
                                       "--prompt", "--file-weight"]
-    static let repeated: Set<String> = ["--exclude", "--exclude-ext", "--code-root", "--code-exclude"]
+    static let repeated: Set<String> = ["--exclude", "--exclude-ext", "--code-root", "--code-exclude", "--roots"]
 
     init(_ raw: ArraySlice<String>) throws {
         var index = raw.startIndex
@@ -476,14 +476,22 @@ func similarFile(_ args: Arguments) throws {
     }
     let hits = try searcher.similar(toVectors: [query], limit: args.values["-n"].flatMap(Int.init) ?? 10,
                                     zGate: args.zGate)
+    // The app narrows "search by a file" to the active search set (the active profile when one is active), minus the
+    // folders skipped in it; with no roots the whole index is searched, as `digup similar-file` does on the command line.
+    let roots = (args.lists["--roots"] ?? []).map { Arguments.folderURL($0).path }
+    let skipped = (args.lists["--exclude"] ?? []).map { Arguments.folderURL($0).path }
+    let scoped = roots.isEmpty
+        ? hits
+        : hits.filter { FolderSelection.isSearched($0.path, folders: roots, skipped: skipped)
+            && FileManager.default.fileExists(atPath: $0.path) }
     if args.flags.contains("--json") {
-        let rows = hits.map(hitFields)
+        let rows = scoped.map(hitFields)
         let data = try JSONSerialization.data(withJSONObject: rows, options: [.prettyPrinted, .sortedKeys])
         print(String(data: data, encoding: .utf8) ?? "[]")
         return
     }
-    if hits.isEmpty { print("nothing like it") }
-    for (rank, hit) in hits.enumerated() {
+    if scoped.isEmpty { print("nothing like it") }
+    for (rank, hit) in scoped.enumerated() {
         let place = location(hit)
         print("\(lpad("\(rank + 1)", 2)). \(pad(hit.kind.rawValue, 10)) \((hit.path as NSString).lastPathComponent)"
               + (place.isEmpty ? "" : "  [\(place)]")
