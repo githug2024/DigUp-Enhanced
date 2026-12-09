@@ -55,6 +55,13 @@ final class ZipArchive {
 
     init(_ url: URL) throws {
         reader = try FileReader(url)
+        // A .docx that is really an Office binary (.doc, OLE2, magic D0 CF 11 E0) isn't a zip: miniz reads a bad
+        // central directory from it and can crash rather than fail. Turn any non-PK header away before miniz sees it.
+        var header = [UInt8](repeating: 0, count: 4)
+        guard reader.size >= 4, reader.read(at: 0, into: &header, count: 4) == 4,
+              header[0] == 0x50, header[1] == 0x4B else {
+            throw ExtractError.unreadable("not a zip file")
+        }
         zip.initialize(to: mz_zip_archive())
         zip.pointee.m_pIO_opaque = reader.opaque
         zip.pointee.m_pRead = { opaque, offset, buffer, count in
