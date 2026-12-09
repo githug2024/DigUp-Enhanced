@@ -826,7 +826,7 @@ fn setup(app: &mut tauri::App, options: Options) -> Result<(), Box<dyn std::erro
     let mut search_args = vec!["search-service".to_string()];
     search_args.extend(options.index.iter().flat_map(|index| ["--index".to_string(), index.display().to_string()]));
     search_args.extend(search_folder_arguments(&settings, &code_folders));
-    search_args.extend(settings.effective_search_roots());   // the search set, not the (possibly wider) index set
+    search_args.extend(settings.active_search_folders());   // the search set (the active profile when one is active)
     let search = SearchService::new(
         Launch {
             program: options.helper.clone(),
@@ -990,6 +990,19 @@ fn apply_folders(app: &AppHandle) {
     tauri::async_runtime::spawn(async move {
         let _ = search.search.ask(request).await;
     });
+    watch_folders(app);
+}
+
+/// `apply_folders`, but the search service's folders update is awaited before returning: a profile switch must have the
+/// searcher on the new set before the query that follows it, or that query still reads the old (wider) set.
+async fn apply_folders_await(app: &AppHandle) {
+    let shell = app.state::<Arc<Shell>>().inner().clone();
+    let folders = shell.folders();
+    for folder in &folders {
+        let _ = app.asset_protocol_scope().allow_directory(folder, true);
+    }
+    let request = folders_request(&shell);
+    let _ = shell.search.ask(request).await;
     watch_folders(app);
 }
 
@@ -1561,7 +1574,7 @@ fn delete_profile(app: AppHandle, shell: State<'_, Arc<Shell>>, name: String) ->
 
 /// Switches the active search profile. An empty name means the built-in "all" (search everything indexed).
 #[tauri::command]
-fn set_active_profile(app: AppHandle, shell: State<'_, Arc<Shell>>, name: Option<String>) -> Result<(), String> {
+async fn set_active_profile(app: AppHandle, shell: State<'_, Arc<Shell>>, name: Option<String>) -> Result<(), String> {
     {
         let mut settings = shell.settings.lock().unwrap();
         let name = name.filter(|n| !n.trim().is_empty());
@@ -1573,7 +1586,7 @@ fn set_active_profile(app: AppHandle, shell: State<'_, Arc<Shell>>, name: Option
         settings.active_profile = name;
         settings.save(&shell.settings_path).map_err(|error| format!("can't save the settings: {error}"))?;
     }
-    apply_folders(&app);
+    apply_folders_await(&app).await;
     Ok(())
 }
 
