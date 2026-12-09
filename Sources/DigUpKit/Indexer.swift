@@ -76,6 +76,62 @@ public final class Indexer {
         worker = nil
     }
 
+    /// Embeds a file (which need not be indexed) and returns its vectors, one per page / chunk / frame / window, without
+    /// writing anything to the index. The caller then scores those vectors against the index (e.g. `Searcher.similar(toVectors:)`)
+    /// for a "search by file" query. The file's kind comes from `Rules.classify`; a long PDF or video yields at most as
+    /// many vectors as indexing would read of it (`options.maxPages` / frame sampling).
+    public func queryVectors(ofPath path: String) throws -> [[Float]] {
+        let url = URL(fileURLWithPath: path)
+        guard case .index(let kind) = Rules.classify(url, values: nil, options: options) else {
+            throw WorkerError.failed("not a kind DigUp can search: \(path)")
+        }
+        let record = FileRecord(id: 0, path: path, kind: kind, size: 0, mtime: 0, inode: 0, device: 0,
+                                state: "pending", detail: nil)
+        let folder = scratch.appendingPathComponent("query-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let prepared = Self.prepare(Job(files: [record], step: nil), options: options, into: folder)
+        let title = url.deletingPathExtension().lastPathComponent
+        let worker = try fullWorker()
+        switch prepared.payload {
+        case .nothing:
+            return []
+        case .images(let screenshot, let ready):
+            let vectors = try worker.embedImages(ready.map(\.image.path),
+                                                 budget: screenshot ? options.screenshotBudget : options.photoBudget)
+            return vectors.compactMap(\.vector)
+        case .pdf(let pages, _, _, _):
+            var out: [[Float]] = []
+            let textPages = pages.filter { $0.imagePath == nil }
+            let wordPages = textPages.filter { SearchText.hasProse($0.text) }
+            let imagePages = pages.filter { $0.imagePath != nil }
+            let garbled = pages.filter { $0.garbled != nil }
+            if !wordPages.isEmpty {
+                out += try worker.embedTexts(wordPages.map { Prompts.document(title: title, text: String($0.text.prefix(4000))) })
+            }
+            if !imagePages.isEmpty {
+                out += try worker.embedImages(imagePages.compactMap(\.imagePath), budget: options.pageBudget).compactMap(\.vector)
+            }
+            if !garbled.isEmpty {
+                out += try worker.embedTexts(garbled.map { Prompts.document(title: title, text: String($0.garbled!.prefix(4000))) })
+            }
+            return out
+        case .doc(let chunks, _, _, _):
+            let worded = chunks.filter(SearchText.hasProse)
+            guard !worded.isEmpty else { return [] }
+            return try worker.embedTexts(worded.map { Prompts.document(title: title, text: $0) })
+        case .audio(let pieces, _):
+            return try worker.embedAudio(pieces.map(\.path)).compactMap(\.vector)
+        case .video(let frames, let sound, _):
+            var out: [[Float]] = []
+            if !frames.isEmpty { out += try worker.embedImages(frames.map(\.path), budget: options.frameBudget).compactMap(\.vector) }
+            if !sound.isEmpty { out += try worker.embedAudio(sound.map(\.path)).compactMap(\.vector) }
+            return out
+        case .code:
+            return []
+        }
+    }
+
     /// Stops the worker and removes the scratch folder, for a process that's about to exit (deinit won't run then).
     public func finish() {
         closeWorker()

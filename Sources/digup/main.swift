@@ -19,6 +19,8 @@ let usage = """
                                               --show-duplicates: one result per path, not per content (old behavior)
       digup status                            what's in the index
       digup similar <file> [-n 10] [--json]   files like <file>, by meaning alone (no query words)
+      digup similar-file <file> [--prompt S] [--file-weight W] [-n 10] [--json]
+                                               files like <file> (not indexed) — optionally folded with the prompt
       digup speed [--model [--if-needed] [--when-quiet S] [--tries N]] [--json]
                                               this machine's speed next to the M4 Pro behind the estimates, and
                                               what indexing has measured here (costs.json in the index folder);
@@ -68,7 +70,8 @@ struct Arguments {
     var flags: Set<String> = []
     static let valued: Set<String> = ["--index", "--limit", "--kind", "-n", "--zgate", "--word-weight", "--new-limit",
                                       "--linger", "--shot-tokens", "--code-stretch", "--encoder-idle", "--to",
-                                      "--memory-limit", "--time-limit", "--tries", "--when-quiet", "--source"]
+                                      "--memory-limit", "--time-limit", "--tries", "--when-quiet", "--source",
+                                      "--prompt", "--file-weight"]
     static let repeated: Set<String> = ["--exclude", "--exclude-ext", "--code-root", "--code-exclude"]
 
     init(_ raw: ArraySlice<String>) throws {
@@ -436,6 +439,68 @@ func similar(_ args: Arguments) throws {
     }
 }
 
+/// Files like `<file>` — which need not be indexed — by meaning. An optional `--prompt` is folded in: the file's
+/// vectors and the prompt's are averaged (weighted by `--file-weight`, default 0.5), so the results are like the file
+/// *and* fit the words.
+func similarFile(_ args: Arguments) throws {
+    let path = args.positional.joined(separator: " ")
+    guard !path.isEmpty else { throw CLIError("similar to what file?") }
+    var fullPath = (path as NSString).expandingTildeInPath
+    if !isAbsoluteFilePath(fullPath) {
+        fullPath = FileManager.default.currentDirectoryPath + "/" + fullPath
+    }
+    fullPath = (fullPath as NSString).standardizingPath
+    let store = try IndexStore(directory: args.indexFolder, file: IndexStore.mainFile)
+    let searcher = try Searcher(store: store)
+    // The file's vectors (one per page/chunk/frame/window), on the spot — the file is never added to the index.
+    let indexer = try Indexer(store: store, options: args.options, makeEmbedder: {
+        try makeEmbedder(textOnly: false, log: store.directory.appendingPathComponent("worker.log"))
+    })
+    indexer.embedderSource = embedderSource()
+    let vectors = try indexer.queryVectors(ofPath: fullPath)
+    guard !vectors.isEmpty else { throw CLIError("nothing to embed in \(fullPath)") }
+    // Fold the vectors into one representative, and (L2) normalize it to the unit sphere.
+    var fileVec = [Float](repeating: 0, count: vectors[0].count)
+    for vector in vectors where vector.count == fileVec.count {
+        fileVec = zip(fileVec, vector).map(+)
+    }
+    fileVec = normalize(fileVec)
+    // Fold in an optional text prompt (weight 1 - fileWeight).
+    var query = fileVec
+    let prompt = args.values["--prompt"]
+    if let prompt, !prompt.isEmpty, let promptVec = try queryVectors([prompt], store: store, searcher: searcher)?.first {
+        let fileWeight = args.values["--file-weight"].flatMap(Double.init) ?? 0.5
+        let weight = max(0, min(1, fileWeight))
+        let promptWeight = Float(1 - weight), fileW = Float(weight)
+        query = normalize(zip(fileVec, promptVec).map { fileW * $0.0 + promptWeight * $0.1 })
+    }
+    let hits = try searcher.similar(toVectors: [query], limit: args.values["-n"].flatMap(Int.init) ?? 10,
+                                    zGate: args.zGate)
+    if args.flags.contains("--json") {
+        let rows = hits.map(hitFields)
+        let data = try JSONSerialization.data(withJSONObject: rows, options: [.prettyPrinted, .sortedKeys])
+        print(String(data: data, encoding: .utf8) ?? "[]")
+        return
+    }
+    if hits.isEmpty { print("nothing like it") }
+    for (rank, hit) in hits.enumerated() {
+        let place = location(hit)
+        print("\(lpad("\(rank + 1)", 2)). \(pad(hit.kind.rawValue, 10)) \((hit.path as NSString).lastPathComponent)"
+              + (place.isEmpty ? "" : "  [\(place)]")
+              + String(format: "   (z %.1f, cosine %.2f)", hit.z ?? 0, hit.cosine ?? 0))
+        print("      \(tilde((hit.path as NSString).deletingLastPathComponent))")
+        for other in hit.paths.dropFirst() { print("      = \(tilde((other as NSString).deletingLastPathComponent))") }
+        if let excerpt = hit.excerpt, !excerpt.isEmpty { print("      “\(excerpt.prefix(160))”") }
+    }
+}
+
+/// L2-normalizes `vector` to the unit sphere; a zero vector stays zero.
+private func normalize(_ vector: [Float]) -> [Float] {
+    let norm = vector.reduce(0) { $0 + Double($1) * Double($1) }.squareRoot()
+    guard norm > 0 else { return vector }
+    return vector.map { Float(Double($0) / norm) }
+}
+
 /// An absolute path: `/…` or `\…`, or a Windows drive letter like `C:\…` / `C:/…`.
 private func isAbsoluteFilePath(_ path: String) -> Bool {
     #if os(Windows)
@@ -768,6 +833,7 @@ do {
     case "index": try index(args)
     case "search": try search(args)
     case "similar": try similar(args)
+    case "similar-file": try similarFile(args)
     case "status": try status(args)
     case "speed": try speed(args)
     case "eval": try evaluate(args)
