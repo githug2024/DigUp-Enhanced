@@ -148,6 +148,34 @@ async function findSimilar(hit) {
   }
 }
 
+/// The "Search by a file" button: pick any file (it need not be indexed), optionally steer it with a word prompt, and
+/// fill the results with files like it. The file itself is embedded on the spot and never added to the index.
+async function searchByFile() {
+  const path = await invoke("pick_query_file").catch(failed);
+  if (!path) return;
+  const prompt = window.prompt(`Files like “${nameOf(path)}” — add words to steer it (optional):`);
+  if (prompt === null) return;   // cancelled
+  const generation = ++state.generation;
+  clearTimeout(state.timer);
+  Object.assign(state, { navigated: false, error: null, similarSource: nameOf(path), similarCode: false,
+                          ranked: [], weaker: [], counts: {}, hasResults: false, selection: null });
+  render();
+  try {
+    const answer = await invoke("similar_file", { path, prompt: prompt.trim() || null });
+    if (generation !== state.generation) return;
+    Object.assign(state, { counts: {}, text: "", meaning: true, hasResults: true, showWeaker: false,
+                           ranked: answer.hits.slice(0, answer.strong), weaker: answer.hits.slice(answer.strong) });
+    state.selection = rows()[0]?.path ?? null;
+    render();
+  } catch (error) {
+    if (generation !== state.generation) return;
+    state.error = String(error);
+    state.similarSource = null;
+    state.similarCode = false;
+    render();
+  }
+}
+
 function queryChanged(event) {
   if (state.composing || event?.isComposing) return;
   // compositionend already submitted this value; ignore its trailing input event.
@@ -156,7 +184,7 @@ function queryChanged(event) {
   state.query = $query.value;
   // Any edit to the query leaves Find Similar and returns to searching the field's text.
   if (state.similarSource) { state.similarSource = null; state.similarCode = false; }
-  $("clear").hidden = !state.query;
+  $("clear").hidden = !state.query && !state.similarSource;
   run();
 }
 
@@ -202,6 +230,7 @@ function render() {
   renderContent();
   renderSide();
   renderStatus();
+  $("clear").hidden = !state.query && !state.similarSource;
 }
 
 function renderBar() {
@@ -1074,6 +1103,9 @@ $filenameToggle.onclick = () => {
   $filenameToggle.setAttribute("aria-pressed", String(on));
   if (on) $filename.focus();
 };
+
+$("search-by-file").onmousedown = (event) => event.preventDefault();
+$("search-by-file").onclick = () => searchByFile();
 
 $("toggle-preview").onmousedown = (event) => event.preventDefault();
 $("toggle-preview").onclick = () => {

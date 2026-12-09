@@ -316,6 +316,49 @@ async fn estimate(shell: State<'_, Arc<Shell>>, folders: Vec<String>, code: Opti
     answers.map_err(|error| error.to_string())?
 }
 
+/// "Search by file": an outside file (never indexed) plus an optional word prompt, as one `digup similar-file` run. The
+/// helper loads the full model to embed the file, then answers with the similar files' `hits` and `strong` count.
+#[tauri::command]
+async fn similar_file(shell: State<'_, Arc<Shell>>, path: String, prompt: Option<String>) -> Result<Value, String> {
+    let helper = shell.options.helper.clone();
+    let env = shell.helper_env();
+    let index = shell.index_arguments();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut command = std::process::Command::new(&helper);
+        command.arg("similar-file").arg(&path).args(&index).arg("--json");
+        if let Some(prompt) = &prompt {
+            if !prompt.trim().is_empty() { command.args(["--prompt", prompt]); }
+        }
+        for (key, value) in &env { command.env(key, value); }
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        }
+        let child = command.stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn()
+            .map_err(|error| format!("can't run {}: {error}", helper.display()))?;
+        helper::adopt(&child);
+        let output = child.wait_with_output().map_err(|error| format!("can't run {}: {error}", helper.display()))?;
+        if !output.status.success() {
+            return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+        }
+        // `digup similar-file --json` prints one JSON array of hits; `strong` counts those within half the top's score.
+        let text = String::from_utf8_lossy(&output.stdout);
+        let hits: Vec<Value> = serde_json::from_str(text.trim()).map_err(|error| format!("{error}"))?;
+        let strong = strong_count(&hits);
+        Ok(json!({"hits": hits, "strong": strong}))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+/// How many hits are "strong": scoring at least half the top hit's score (the engine's `Searcher.strongCount`).
+fn strong_count(hits: &[Value]) -> i64 {
+    let top = hits.first().and_then(|hit| hit["score"].as_f64()).unwrap_or(0.0);
+    if top <= 0.0 { return hits.len() as i64; }
+    hits.iter().take_while(|hit| hit["score"].as_f64().unwrap_or(0.0) >= top * 0.5).count() as i64
+}
+
 /// What the setup window starts from: the folders it offers, the hotkey, the model, the folders already chosen.
 #[tauri::command]
 fn setup_info(app: AppHandle, shell: State<'_, Arc<Shell>>) -> Value {
@@ -371,6 +414,16 @@ async fn pick_save_file(app: AppHandle) -> Option<String> {
 async fn pick_slice_file(app: AppHandle) -> Option<String> {
     let (sender, receiver) = tokio::sync::oneshot::channel();
     app.dialog().file().set_title("Import Index Slice").add_filter("DigUp slice", &["sqlite"]).pick_file(move |file| {
+        let _ = sender.send(file);
+    });
+    receiver.await.ok().flatten().and_then(|file| file.into_path().ok()).map(|path| path.display().to_string())
+}
+
+/// A file to search by ("Find Similar by file"): any kind DigUp reads (pictures, documents, PDFs, audio, video).
+#[tauri::command]
+async fn pick_query_file(app: AppHandle) -> Option<String> {
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    app.dialog().file().set_title("Search by File").pick_file(move |file| {
         let _ = sender.send(file);
     });
     receiver.await.ok().flatten().and_then(|file| file.into_path().ok()).map(|path| path.display().to_string())
@@ -729,7 +782,7 @@ fn main() {
         )
         .setup(move |app| setup(app, options))
         .invoke_handler(tauri::generate_handler![
-            ask, estimate, setup_info, pick_folders, pick_save_file, pick_slice_file, list_folder_children, list_drives, apply_setup_folders, finish_setup, open_path, open_code, reveal, hide_panel, panel_height,
+            ask, estimate, similar_file, setup_info, pick_folders, pick_save_file, pick_slice_file, pick_query_file, list_folder_children, list_drives, apply_setup_folders, finish_setup, open_path, open_code, reveal, hide_panel, panel_height,
             panel_area, settings_info, set_open_at_login, set_center_panel, set_processor_only, set_model_source, debug_query, debug_report, window_info,
             app_state, open_window, open_settings, choose_folders, index_now, quit_app, close_window, pause_indexing,
             remove_folder, set_index_folder, set_search_folder, save_profile, delete_profile, set_active_profile,
