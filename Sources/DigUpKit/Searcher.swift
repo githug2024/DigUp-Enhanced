@@ -326,27 +326,44 @@ public final class Searcher {
         // The file's own rows, in segment order (stable across reloads).
         let sources = rowFile.indices.filter { rowFile[$0] == file }.sorted { rowSegment[$0] < rowSegment[$1] }
         guard !sources.isEmpty else { return [] }
-        // Average the file's vectors into one representative (each is L2-normalized, so the dot is cosine).
-        var representative = [Float](repeating: 0, count: Vectors.dimension)
+        var vectors: [[Float]] = []
+        vectors.reserveCapacity(sources.count)
         for source in sources {
             var query = [Float](repeating: 0, count: Vectors.dimension)
             query.withUnsafeMutableBufferPointer { target in
                 Vectors.floats(fromHalf: matrix.halves + source * Vectors.dimension, count: Vectors.dimension,
                                to: target.baseAddress!)
             }
+            vectors.append(query)
+        }
+        let selfContent = fileToContent[file] ?? file
+        return try similar(toVectors: vectors, exclude: [selfContent], limit: limit, zGate: zGate)
+    }
+
+    /// Files like a set of query vectors (a file's own vectors, or a file outside the index embedded on the spot), by
+    /// meaning alone. The vectors are averaged into one representative (each is L2-normalized, so the dot is cosine),
+    /// every file is scored against it, and the files whose best-matching segment stands out most are returned. Files
+    /// whose content is in `exclude` are left out. No words play in.
+    public func similar(toVectors vectors: [[Float]], exclude: Set<Int64> = [], limit: Int = 20,
+                        zGate: Double = 2.0) throws -> [SearchHit] {
+        if !vectorsLoaded { try reload() }
+        guard !rowFile.isEmpty, !vectors.isEmpty else { return [] }
+        // Average the query vectors into one representative.
+        var representative = [Float](repeating: 0, count: Vectors.dimension)
+        for query in vectors where query.count == Vectors.dimension {
             representative = zip(representative, query).map(+)
         }
-        let count = Float(sources.count)
+        let count = Float(vectors.filter { $0.count == Vectors.dimension }.count)
+        guard count > 0 else { return [] }
         representative = representative.map { $0 / count }
         // Score every vector, then put each file's best segment on the same per-query z scale as search.
         let scores = score(representative)
         let meaning = Self.meaning(scores, rowModality, setsScale: rowSetsScale)
-        let selfContent = fileToContent[file] ?? file
         var best: [Int64: (z: Double, cosine: Double, row: Int)] = [:]
         for row in 0..<scores.count {
             let candidate = rowFile[row]
             let content = fileToContent[candidate] ?? candidate
-            if content == selfContent { continue }   // the file itself and its byte-identical copies
+            if exclude.contains(content) { continue }
             let z = meaning[row]
             if z > (best[candidate]?.z ?? -.infinity) { best[candidate] = (z, Double(scores[row]), row) }
         }
