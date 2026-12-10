@@ -1,6 +1,7 @@
 # Face Similar Search — Technical Plan
 
 > Status: proposal (no code yet). Written 2026-12-10, expanded after product review.
+> Model decision done (2026-12-10): InsightFace `buffalo_l`, user-fetched (see §3.2).
 >
 > Goal: a **full people feature** for DigUp, in the shape of QNAP QuMagie / Synology Photos /
 > Apple & Google Photos "People" — automatic face clustering into people, a people browser
@@ -99,18 +100,24 @@ assets and treat them as part of the download step.
 Reuse the existing **verification** step: SHA-256 pinned, never fetched blind (the main model
 already does this).
 
-### 3.2 License / redistribution — decide before bundling
+### 3.2 License / redistribution — DECIDED: user-fetched buffalo_l
 
-InsightFace `buffalo_l` weights are **non-commercial research only**. Three options, in order
-of cleanliness:
+InsightFace `buffalo_l` weights are **non-commercial research only** (code is MIT, weights
+are not), so we do **not** bundle them. Decision:
 
-1. **Let the user fetch the face model on first use** (like the main 865 MB model): prompt to
-   download the two ONNX files from the chosen source instead of bundling them. Code stays
-   MIT; weights are the user's own download. **(recommended)**
-2. **Pick a permissively-licensed recognizer instead of ArcFace.** The landscape changes fast;
-   a deliberate search may find Apache/MIT face-embedding weights. Worth a real check before
-   committing to ArcFace.
-3. Self-host a non-commercial pack, labeled, default-off. Worst of both worlds — avoid.
+- **Recognizer + detector = InsightFace `buffalo_l`**: `w600k_r50.onnx` (ArcFace, recognizer)
+  + `det_10g.onnx` (SCRFD, detector + 5 landmarks). It is the community-standard, most
+  accurate, best-documented choice; the other InsightFace packs (`buffalo_s`/`_m`) and
+  FaceNet offer no meaningful license or accuracy advantage here.
+- **Downloaded by the user, on first use** — exactly like the main 865 MB EmbeddingGemma
+  model: when face-indexing is first enabled, DigUp downloads the two ONNX files into the
+  model folder from the chosen source, SHA-256-pinned, and never ships them in the installer.
+  This keeps the repo/installer MIT-clean and matches the existing `ModelFiles` /
+  `ModelDownload` machinery (a new `FaceModels` set riding the same `huggingface` /
+  `hf-mirror` source switch and verification path).
+
+No "permissively-licensed recognizer" search is needed unless we later want to *bundle* the
+weights for out-of-the-box use — revisit then.
 
 ## 4. Where it hooks into DigUp
 
