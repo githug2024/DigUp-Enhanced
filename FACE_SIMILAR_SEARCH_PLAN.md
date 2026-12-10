@@ -1,6 +1,6 @@
 # Face Similar Search — Technical Plan
 
-> Status: proposal (no code yet). Written 2026-12-10, expanded after product review.
+> Status: proposal, partly started (see Progress below). Written 2026-12-10.
 > Model decision done (2026-12-10): InsightFace `buffalo_l`, user-fetched (see §3.2).
 >
 > Goal: a **full people feature** for DigUp, in the shape of QNAP QuMagie / Synology Photos /
@@ -9,6 +9,32 @@
 > similar people" from any photo. This is the clearest gap next to dedicated album apps, which
 > pair a face-recognition model (ArcFace/InsightFace) with CLIP-style object search that
 > DigUp's general-purpose multimodal embedding can't match for faces.
+
+---
+
+## Progress (resume here)
+
+✅ **Done (2026-12-10):**
+- **Task 0.1 — onnxruntime integration verified.** Added `Sources/COrt` (systemLibrary),
+  wired `Vendor/onnxruntime` into `Package.swift`, `swift build` links it, and a probe loads
+  `onnxruntime.dll` 1.32.0 and calls `OrtGetApiBase()`. Gotcha found: the DLL must sit **in the
+  helper dir beside `digup.exe`** (not just on PATH) — otherwise Windows loads some other
+  app's older onnxruntime (saw Edge/Quark's 1.17.1).
+- **Models pinned.** `det_10g.onnx` + `w600k_r50.onnx` extracted from the verified
+  `buffalo_l.zip`, sha256s recorded in §3.1. `Vendor/onnxruntime` (dll/lib/headers) is in place
+  locally (gitignored; add its download to `fetch-vendor.sh` as llama/pdfium do — TODO).
+
+⬜ **Next (Task 0.2 code + 0.3):**
+1. Define `FaceModels` in Swift — the two `File` entries (name + bytes + sha256), reusing
+   `ModelFiles`'s download/verify path; models live under `Models/face/`.
+2. Wrap onnxruntime C API in a small Swift `OrtSession` helper (load model → run).
+3. SCRFD preprocess (resize/normalize) + read det output (boxes + 5 landmarks), filter by
+   confidence.
+4. ArcFace alignment (affine from 5 landmarks → 112×112 crop) + embed to a `face` vector.
+5. Hook into `Indexer.images` → `SegmentKind.face` + a separate face vector column (§4/§5).
+
+⬜ **Then (per §9):** backfill (§8b) → find same/similar query path → people page (clustering
+→ cover wall → naming → timeline) → merge/split, %, profile filtering, estimates, privacy.
 
 ---
 
