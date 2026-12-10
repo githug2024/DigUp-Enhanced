@@ -87,10 +87,14 @@ the target region, and reachable now (verified via the GitHub API):
   URL: `https://github.com/microsoft/onnxruntime/releases/download/v1.32.0/onnxruntime-win-x64-1.32.0.zip`
   sha256: `aaa1d04fcf86bd31e84b90bc0cbde80e632bd0720dcc5d8ba05c4fe45c09d127`
 - **InsightFace buffalo_l** — `buffalo_l.zip` (288.6 MB) from `deepinsight/insightface`'s
-  `model-zoo` release, containing `det_10g.onnx` (detector) + `w600k_r50.onnx` (recognizer).
+  `model-zoo` release. We extract just two files; the two individual `.onnx` sha256s are now
+  pinned (computed from the verified zip):
+  - `det_10g.onnx` (detector, 16.14 MB) — `5838f7fe053675b1c7a08b633df49e7af5495cee0493c7dcf6697200b85b5b91`
+  - `w600k_r50.onnx` (ArcFace recognizer, 166.31 MB) — `4c06341c33c2ca1f86781dab0e829f88ad5b64be9fba56e56bc9ebdefc619e43`
+  (The other three files in the zip — `genderage.onnx`, `2d106det.onnx`, `1k3d68.onnx` — are
+  unused and not fetched.)
   URL: `https://github.com/deepinsight/insightface/releases/download/model-zoo/buffalo_l.zip`
   sha256 (zip): `80ffe37d8a5940d59a7384c201a2a38d4741f2f3c51eef46ebb28218a7b0ca2f`
-  (The two individual `.onnx` sha256s are pinned once extracted; the zip is the fetch unit.)
 
 Decision: **download from these GitHub release URLs** (a new `FaceModels` set with its own
 pinned URLs + sha256), rather than forcing the face models through the huggingface/hf-mirror
