@@ -77,28 +77,31 @@ These run as ONNX. DigUp already ships an inference layer (llama.cpp for Embeddi
 llama.cpp doesn't host these CNN face models, so we vendor a small ONNX runtime (e.g.
 `onnxruntime`). This is the main *new* native dependency.
 
-### 3.1 Model download source (huggingface / hf-mirror)
+### 3.1 Model download source — VERIFIED (2026-12-10)
 
-The face models must ride DigUp's existing download-source mechanism (Settings → General →
-huggingface.co or hf-mirror.com), **not** a separate path. hf-mirror mirrors `huggingface.co`
-path-for-path (`https://hf-mirror.com/<repo>/resolve/main/<file>`), so the candidate repos
-below work there in principle.
+Both binaries ship as **official GitHub release assets** — more reliable than huggingface in
+the target region, and reachable now (verified via the GitHub API):
 
-Candidates (as of 2026-12):
+- **onnxruntime v1.32.0, Windows x64 (CPU)** — `onnxruntime-win-x64-1.32.0.zip` (96.9 MB,
+  contains `onnxruntime.dll` + headers + `onnxruntime.lib`).
+  URL: `https://github.com/microsoft/onnxruntime/releases/download/v1.32.0/onnxruntime-win-x64-1.32.0.zip`
+  sha256: `aaa1d04fcf86bd31e84b90bc0cbde80e632bd0720dcc5d8ba05c4fe45c09d127`
+- **InsightFace buffalo_l** — `buffalo_l.zip` (288.6 MB) from `deepinsight/insightface`'s
+  `model-zoo` release, containing `det_10g.onnx` (detector) + `w600k_r50.onnx` (recognizer).
+  URL: `https://github.com/deepinsight/insightface/releases/download/model-zoo/buffalo_l.zip`
+  sha256 (zip): `80ffe37d8a5940d59a7384c201a2a38d4741f2f3c51eef46ebb28218a7b0ca2f`
+  (The two individual `.onnx` sha256s are pinned once extracted; the zip is the fetch unit.)
 
-- [`public-data/insightface`](https://huggingface.co/public-data/insightface) — the full
-  `buffalo_l` pack: `models/buffalo_l/det_10g.onnx` (16.9 MB detector) and
-  `models/buffalo_l/w600k_r50.onnx` (174 MB recognizer).
-- [`globalnebula/insightface-buffalo-l-onnx`](https://huggingface.co/globalnebula/insightface-buffalo-l-onnx) —
-  a repackaged mirror of just those two ONNX files + a one-zip `buffalo_l.zip`.
+Decision: **download from these GitHub release URLs** (a new `FaceModels` set with its own
+pinned URLs + sha256), rather than forcing the face models through the huggingface/hf-mirror
+`ModelFiles` path. Both are still **user-fetched on first use**, never bundled (§3.2). The
+onnxruntime native lib is a *build/runtime* dependency vendored into the repo, not a
+user-downloaded model.
 
-**Not guaranteed:** a repo existing on huggingface.co does not guarantee hf-mirror has it
-warm/cached until someone requests it. Before committing, verify both `resolve` URLs against
-hf-mirror.com; if neither has a clean copy, self-host the two ONNX files on our own release
-assets and treat them as part of the download step.
-
-Reuse the existing **verification** step: SHA-256 pinned, never fetched blind (the main model
-already does this).
+Notes:
+- onnxruntime release notes say it will switch to Swift Package Manager in a future release;
+  until then the C API + the MSVC `.lib`/`.dll` from the zip is the integration path.
+- Reuse the existing **verification** step: SHA-256 pinned, never fetched blind.
 
 ### 3.2 License / redistribution — DECIDED: user-fetched buffalo_l
 
