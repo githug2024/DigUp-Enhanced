@@ -1,0 +1,7 @@
+// ONNX Runtime (Windows/Linux), the runtime that hosts the face detection and face embedding ONNX models
+// (SCRFD + ArcFace). scripts/fetch-vendor.sh puts the prebuilt library and its headers in Vendor/onnxruntime.
+module COrt [system] {
+    header "ort.h"
+    link "onnxruntime"
+    export *
+}

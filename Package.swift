@@ -29,9 +29,9 @@ let runpath = ["-Xlinker", "-rpath", "-Xlinker", "$ORIGIN",
 let llamaModule = "Sources/CLlamaShared"
 #endif
 let llamaLink: [LinkerSetting] = [.unsafeFlags(["-L\(vendor)/llama/lib"] + runpath)]
-let engineDependencies: [Target.Dependency] = ["CSQLite", "CStb", "CMiniz", "CPDFium", "CxxHash"]
+let engineDependencies: [Target.Dependency] = ["CSQLite", "CStb", "CMiniz", "CPDFium", "CxxHash", "COrt"]
 let testDependencies: [Target.Dependency] = ["CMiniz"]   // the portable readers' tests write zips with it
-let engineLink: [LinkerSetting] = [.unsafeFlags(["-L\(vendor)/pdfium/lib"] + runpath)]
+let engineLink: [LinkerSetting] = [.unsafeFlags(["-L\(vendor)/pdfium/lib", "-L\(vendor)/onnxruntime/lib"] + runpath)]
 let portableTargets: [Target] = [
     // SQLite with FTS5 (Windows has no system SQLite, Linux's may lack FTS5 or its headers).
     .target(name: "CSQLite", path: "Vendor/sqlite", cSettings: [
@@ -48,6 +48,8 @@ let portableTargets: [Target] = [
     .target(name: "CMiniz", path: "Vendor/miniz", cSettings: [.unsafeFlags(["-w"])]),
     // PDF text and page rendering (Chromium's PDFium, prebuilt).
     .systemLibrary(name: "CPDFium", path: "Sources/CPDFium"),
+    // ONNX Runtime (prebuilt), hosts the face detection/embedding ONNX models.
+    .systemLibrary(name: "COrt", path: "Sources/COrt"),
 ]
 #endif
 
