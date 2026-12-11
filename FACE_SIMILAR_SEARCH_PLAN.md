@@ -224,13 +224,29 @@ same/similar/name choice, show a **face picker**: the original image with each d
 boxed, clickable (and/or a row of face-crop thumbnails). No new model — it reuses the boxes
 already stored per image.
 
-### 6.5 Similarity percent
+### 6.5 Face boxes in the preview pane
+When a photo result is selected, the right-hand preview already shows the image (an `img` in
+a `frame`, with an existing `marks`/`place on-image` overlay). Face detection should draw
+**boxes around each detected face** on that overlay:
+
+- The engine stores each face's box (relative coordinates) in its `face` segment, and the
+  search `hitFields` carries those boxes back (plus the face index `loc`) so the front-end can
+  draw them without a second query.
+- Boxes are hover-highlighted; clicking a box jumps to "find same / find similar people" for
+  that face — which makes §6.3's face picker and this preview overlay the *same* data, two
+  views: a labelled overlay when browsing, the clickable picker when acting.
+
+This is the feature's main **visibility** moment — the user immediately sees "the system
+found these people" — so it is worth doing alongside the first end-to-end face path, not as a
+later polish step.
+
+### 6.6 Similarity percent
 "Similarity %" is a **mapped** number, not raw cosine×100: cosine 0.3 ≈ "not alike" and 0.75+
 ≈ "same person", non-linearly, and it differs per model. Map cosine to an empirical
 human-friendly scale, and suppress below a "clearly not alike" floor. Calibrate during
 implementation.
 
-### 6.6 Profile interaction
+### 6.7 Profile interaction
 People must respect the active profile, the same way search does (this fork's core mechanism):
 
 - **Clustering is global and runs once** over all indexed faces — "who is the same person" is
